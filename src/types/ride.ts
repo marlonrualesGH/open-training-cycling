@@ -53,6 +53,7 @@ export interface Ride {
   summary: RideSummary;
   points: TrackPoint[];
   splits: RideSplit[];
+  vo2Test?: boolean;      // marcada por el usuario como intento de VO₂ máx.
 }
 
 export type HrZoneMethod = 'karvonen' | 'max_hr' | 'friel_lthr' | 'seiler_3' | 'custom';
