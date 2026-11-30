@@ -2,7 +2,7 @@ import { Activity, Mountain, SlidersHorizontal, Upload } from 'lucide-react';
 import { AthleteSettings } from '../types/ride';
 import './Header.css';
 
-export type AppView = 'ride' | 'season';
+export type AppView = 'ride' | 'workouts' | 'season';
 
 interface HeaderProps {
   activeView: AppView;
@@ -42,6 +42,15 @@ export function Header({
               onClick={() => onChangeView('ride')}
             >
               Salida
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'workouts'}
+              className={`etapa-view-tab ${activeView === 'workouts' ? 'is-active' : ''}`}
+              onClick={() => onChangeView('workouts')}
+            >
+              Entrenamientos
             </button>
             <button
               type="button"

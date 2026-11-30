@@ -14,6 +14,7 @@ import { SeasonView } from './components/SeasonView';
 import { SplitsPanel } from './components/SplitsPanel';
 import { StravaModal } from './components/StravaModal';
 import { TelemetryChart } from './components/TelemetryChart';
+import { WorkoutBuilderView } from './components/WorkoutBuilderView';
 import { ZonesPanel } from './components/ZonesPanel';
 import './App.css';
 
@@ -238,21 +239,25 @@ export function App() {
         onOpenStrava={() => setStravaModalOpen(true)}
       />
 
-      <div className="etapa-layout">
-        <RideSidebar
-          rides={rides}
-          selectedRideId={selectedRide?.id ?? null}
-          onSelectRide={handleSelectRide}
-          onDeleteRide={handleDeleteRide}
-          uploadInputRef={uploadInputRef}
-          isUploading={isUploading}
-          uploadErrors={uploadErrors}
-          onDismissUploadErrors={() => setUploadErrors([])}
-          onFilesSelected={handleFilesSelected}
-        />
+      <div className={`etapa-layout ${activeView === 'workouts' ? 'etapa-layout--full' : ''}`}>
+        {activeView !== 'workouts' && (
+          <RideSidebar
+            rides={rides}
+            selectedRideId={selectedRide?.id ?? null}
+            onSelectRide={handleSelectRide}
+            onDeleteRide={handleDeleteRide}
+            uploadInputRef={uploadInputRef}
+            isUploading={isUploading}
+            uploadErrors={uploadErrors}
+            onDismissUploadErrors={() => setUploadErrors([])}
+            onFilesSelected={handleFilesSelected}
+          />
+        )}
 
         <main className="etapa-main">
-          {activeView === 'season' ? (
+          {activeView === 'workouts' ? (
+            <WorkoutBuilderView settings={settings} />
+          ) : activeView === 'season' ? (
             <SeasonView rides={rides} settings={settings} />
           ) : isInitializing ? (
             <div className="etapa-empty-stage panel">
