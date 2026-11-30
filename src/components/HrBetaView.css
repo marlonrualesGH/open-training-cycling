@@ -1,0 +1,24 @@
+/* Pestaña beta "FC". Usa solo tokens de src/styles/tokens.css. */
+.hrb { display: grid; gap: 14px; padding: 16px; max-width: 980px; margin: 0 auto; font-family: var(--font-sans); }
+.hrb-title { margin: 0; font-size: 22px; }
+.hrb-header p { margin: 4px 0; }
+.hrb-card { background: var(--bg-panel); border: 1px solid var(--border-hairline); border-radius: 12px; padding: 16px; }
+.hrb-card h3 { margin: 0 0 6px; font-size: 16px; }
+.hrb-muted { color: var(--text-secondary, inherit); opacity: .8; margin: 4px 0; }
+.hrb-small { font-size: 12px; }
+.hrb-warn { color: var(--accent-crimson); font-weight: 600; }
+.hrb-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+.hrb-table th, .hrb-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border-hairline); }
+.hrb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+.hrb-kpi { border: 1px solid var(--border-hairline); border-radius: 10px; padding: 8px 10px; }
+.hrb-kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.hrb-kpi span { font-size: 12px; opacity: .75; }
+.hrb-good { color: var(--accent-pine); }
+.hrb-warnc { color: var(--accent-ochre); }
+.hrb-bad { color: var(--accent-crimson); }
+.hrb-inputs { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0; }
+.hrb-inputs input { width: 90px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border-hairline); background: transparent; color: inherit; }
+.hrb-chart { display: block; }
+.hrb-chart text { fill: currentColor; opacity: .6; font-size: 11px; }
+.hrb-grid { stroke: var(--border-hairline); }
+@media (max-width: 480px) { .hrb { padding: 12px; } }

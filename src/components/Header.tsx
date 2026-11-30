@@ -2,7 +2,7 @@ import { Activity, Mountain, SlidersHorizontal, Upload } from 'lucide-react';
 import { AthleteSettings } from '../types/ride';
 import './Header.css';
 
-export type AppView = 'ride' | 'workouts' | 'season';
+export type AppView = 'ride' | 'workouts' | 'season' | 'hr-beta';
 
 interface HeaderProps {
   activeView: AppView;
@@ -58,6 +58,16 @@ export function Header({
             onClick={() => onChangeView('season')}
           >
             Temporada
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeView === 'hr-beta'}
+            className={`etapa-view-tab ${activeView === 'hr-beta' ? 'is-active' : ''}`}
+            onClick={() => onChangeView('hr-beta')}
+            title="Métricas con frecuencia cardíaca (beta)"
+          >
+            FC · beta
           </button>
         </nav>
 

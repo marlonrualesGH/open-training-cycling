@@ -17,6 +17,7 @@ import { AthleteSettings, Ride } from './types/ride';
 import { AthleteSettingsModal } from './components/AthleteSettingsModal';
 import { ClimbHighlights } from './components/ClimbHighlights';
 import { AppView, Header } from './components/Header';
+import { HrBetaView } from './components/HrBetaView';
 import { RideDynamicsPanel } from './components/RideDynamicsPanel';
 import { RideHero } from './components/RideHero';
 import { RideSidebar } from './components/RideSidebar';
@@ -254,7 +255,7 @@ export function App() {
 
       <div
         className={`etapa-layout ${
-          activeView === 'workouts' || activeView === 'season'
+          activeView === 'workouts' || activeView === 'season' || activeView === 'hr-beta'
             ? 'etapa-layout--full'
             : sidebarCollapsed
               ? 'is-sidebar-collapsed'
@@ -282,6 +283,8 @@ export function App() {
             <WorkoutBuilderView settings={settings} />
           ) : activeView === 'season' ? (
             <SeasonView rides={rides} settings={settings} onOpenRide={handleSelectRide} />
+          ) : activeView === 'hr-beta' ? (
+            <HrBetaView rides={rides} settings={settings} />
           ) : isInitializing ? (
             <div className="etapa-empty-stage panel">
               <p>Cargando salidas...</p>
