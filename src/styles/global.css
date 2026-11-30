@@ -53,12 +53,14 @@ button:disabled {
 }
 
 a {
-  color: var(--accent-cobalt);
-  text-decoration: none;
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-underline-offset: 2px;
 }
 
 a:hover {
-  text-decoration: underline;
+  text-decoration-color: var(--text-primary);
 }
 
 /* Visible accessible focus rings */
@@ -119,25 +121,25 @@ table th {
 }
 
 .btn-primary {
-  background-color: var(--accent-cobalt);
-  border-color: var(--accent-cobalt);
+  background-color: var(--ui-ink);
+  border-color: var(--ui-ink);
   color: #FFFFFF;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: #164D82;
-  border-color: #164D82;
+  background-color: var(--ui-ink-hover);
+  border-color: var(--ui-ink-hover);
 }
 
 .btn-strava {
-  background-color: var(--accent-strava);
-  border-color: var(--accent-strava);
+  background-color: var(--ui-ink);
+  border-color: var(--ui-ink);
   color: #FFFFFF;
 }
 
 .btn-strava:hover:not(:disabled) {
-  background-color: #C74C21;
-  border-color: #C74C21;
+  background-color: var(--ui-ink-hover);
+  border-color: var(--ui-ink-hover);
 }
 
 /* App shell layout defaults & responsive rules */

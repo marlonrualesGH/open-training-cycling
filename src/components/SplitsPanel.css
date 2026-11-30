@@ -24,11 +24,11 @@
 }
 
 .splits-icon-peak {
-  color: var(--accent-cobalt);
+  color: var(--text-secondary);
 }
 
 .splits-icon-flag {
-  color: var(--accent-ochre);
+  color: var(--text-secondary);
 }
 
 .splits-title {
@@ -71,7 +71,7 @@
 
 .peak-wkg {
   font-size: 11px;
-  color: var(--accent-cobalt);
+  color: var(--text-secondary);
   font-weight: 600;
 }
 

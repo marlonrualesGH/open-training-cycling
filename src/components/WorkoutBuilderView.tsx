@@ -172,15 +172,16 @@ function ZoneQuickPick({
             key={z.id}
             type="button"
             className={`wb-zone-pill ${isActive ? 'is-active' : ''}`}
-            style={{
-              borderColor: isActive ? z.color : undefined,
-              backgroundColor: isActive ? z.color : undefined,
-              color: isActive ? '#ffffff' : z.color,
-            }}
+            aria-pressed={isActive}
             title={`${z.id} · ${z.name} · ${z.rangeLabel} (${z.defaultMinPct}–${z.defaultMaxPct} ${pctUnitLabel})`}
             onClick={() => onSelectZone(z)}
           >
-            {z.id}
+            <span
+              className="wb-zone-pill-dot"
+              style={{ backgroundColor: z.color }}
+              aria-hidden="true"
+            />
+            <span>{z.id}</span>
           </button>
         );
       })}

@@ -38,7 +38,7 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: linear-gradient(135deg, var(--accent-cobalt), var(--accent-pine));
+  background-color: var(--ui-ink);
   color: #ffffff;
 }
 
@@ -109,25 +109,35 @@
 }
 
 .etapa-chip-btn.is-primary {
-  background-color: var(--text-primary);
-  border-color: var(--text-primary);
+  background-color: var(--ui-ink);
+  border-color: var(--ui-ink);
   color: #ffffff;
 }
 
 .etapa-chip-btn.is-primary:hover {
-  background-color: #252E38;
-  border-color: #252E38;
+  background-color: var(--ui-ink-hover);
+  border-color: var(--ui-ink-hover);
 }
 
 .etapa-chip-btn.is-strava {
-  background-color: #FFF3EE;
-  border-color: #FFD7C7;
-  color: #D93F00;
+  background-color: var(--bg-panel);
+  border-color: var(--border-hairline);
+  color: var(--text-primary);
 }
 
 .etapa-chip-btn.is-strava:hover {
-  background-color: #FFE8DE;
-  border-color: #FFC3AA;
+  background-color: var(--bg-subtle);
+  border-color: var(--border-strong);
+}
+
+.etapa-chip-btn.is-strava svg,
+.etapa-ftp-badge svg {
+  color: var(--text-secondary);
+}
+
+.etapa-chip-btn.is-strava:hover svg,
+.etapa-ftp-badge:hover svg {
+  color: var(--text-primary);
 }
 
 .etapa-ftp-badge span {
@@ -139,7 +149,7 @@
   font-family: var(--font-mono);
   font-size: 12px;
   font-weight: 700;
-  color: var(--accent-cobalt);
+  color: var(--text-primary);
 }
 
 @media (max-width: 960px) {

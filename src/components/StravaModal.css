@@ -43,9 +43,9 @@
   width: 34px;
   height: 34px;
   border-radius: var(--radius-md);
-  background-color: var(--accent-strava-soft);
-  color: var(--accent-strava);
-  border: 1px solid rgba(224, 90, 43, 0.25);
+  background-color: var(--bg-subtle);
+  color: var(--text-primary);
+  border: 1px solid var(--border-hairline);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -241,7 +241,7 @@
 
 .strava-input:focus {
   outline: none;
-  border-color: var(--accent-cobalt);
+  border-color: var(--ui-ink);
   box-shadow: var(--focus-ring);
 }
 
@@ -330,13 +330,13 @@
 .strava-text-btn {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--accent-cobalt);
-  padding: 2px 4px;
+  color: var(--text-primary);
+  padding: 2px 6px;
   border-radius: var(--radius-sm);
 }
 
 .strava-text-btn:hover:not(:disabled) {
-  background-color: var(--accent-cobalt-soft);
+  background-color: var(--bg-subtle);
 }
 
 .strava-activity-list {
@@ -367,7 +367,7 @@
 }
 
 .strava-activity-row.is-selected {
-  background-color: var(--accent-strava-soft);
+  background-color: var(--ui-surface-selected);
 }
 
 .strava-activity-row.is-imported {
@@ -379,7 +379,7 @@
 .strava-checkbox {
   width: 16px;
   height: 16px;
-  accent-color: var(--accent-strava);
+  accent-color: var(--ui-ink);
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -425,9 +425,9 @@
   font-weight: 600;
   padding: 1px 7px;
   border-radius: var(--radius-pill);
-  background-color: var(--accent-pine-soft);
-  border: 1px solid rgba(45, 125, 95, 0.25);
-  color: var(--accent-pine);
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-hairline);
+  color: var(--text-secondary);
   display: inline-flex;
   align-items: center;
   gap: 4px;

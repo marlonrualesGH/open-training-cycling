@@ -35,31 +35,39 @@
 .season-form-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   padding: 5px 12px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-hairline);
   font-size: 12px;
   color: var(--text-secondary);
-  background-color: var(--bg-subtle);
+  background-color: var(--bg-panel);
 }
 
-.season-form-pill.is-fresh {
-  background-color: var(--accent-pine-soft);
-  border-color: rgba(45, 125, 95, 0.3);
-  color: var(--accent-pine);
+.season-form-pill strong {
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
-.season-form-pill.is-optimal {
-  background-color: var(--accent-cobalt-soft);
-  border-color: rgba(27, 94, 158, 0.3);
-  color: var(--accent-cobalt);
+.season-form-pill::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background-color: var(--text-muted);
 }
 
-.season-form-pill.is-load {
-  background-color: var(--accent-ochre-soft);
-  border-color: rgba(201, 122, 22, 0.3);
-  color: #9A5B0B;
+.season-form-pill.is-fresh::before {
+  background-color: var(--accent-pine);
+}
+
+.season-form-pill.is-optimal::before {
+  background-color: var(--accent-cobalt);
+}
+
+.season-form-pill.is-load::before {
+  background-color: var(--accent-ochre);
 }
 
 .season-kpi-grid {
@@ -144,11 +152,11 @@
 }
 
 .season-icon-vol {
-  color: var(--accent-cobalt);
+  color: var(--text-secondary);
 }
 
 .season-icon-pmc {
-  color: var(--accent-pine);
+  color: var(--text-secondary);
 }
 
 .season-legend {

@@ -21,7 +21,7 @@
 
 .zones-icon {
   margin-top: 2px;
-  color: var(--accent-cobalt);
+  color: var(--text-secondary);
 }
 
 .zones-title {
@@ -51,6 +51,10 @@
   font-weight: 600;
   border-radius: 3px;
   color: var(--text-secondary);
+}
+
+.zones-switch-btn:hover {
+  color: var(--text-primary);
 }
 
 .zones-switch-btn.is-active {
