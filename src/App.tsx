@@ -5,6 +5,7 @@ import { computeRideSummary } from './lib/analytics';
 import { parseFitFile } from './lib/parseFit';
 import { parseGpxFile } from './lib/parseGpx';
 import { computeRideInsights, DetectedClimb } from './lib/rideInsights';
+import { loadVo2Params, summarizeVo2Tests, Vo2Params } from './lib/vo2max';
 import {
   DEFAULT_ATHLETE_SETTINGS,
   getDeviceSplits,
@@ -26,6 +27,7 @@ import { SeasonView } from './components/SeasonView';
 import { SplitsPanel } from './components/SplitsPanel';
 import { StravaModal } from './components/StravaModal';
 import { TelemetryChart } from './components/TelemetryChart';
+import { Vo2MaxPanel } from './components/Vo2MaxPanel';
 import { WorkoutBuilderView } from './components/WorkoutBuilderView';
 import { ZonesPanel } from './components/ZonesPanel';
 import './App.css';
@@ -101,6 +103,23 @@ export function App() {
     () => (selectedRide ? computeRideInsights(selectedRide, settings) : null),
     [selectedRide, settings],
   );
+
+  // Parámetros de la bici para la estimación de VO₂ máx. (se guardan aparte de los ajustes).
+  const [vo2Params, setVo2Params] = useState<Vo2Params>(() => loadVo2Params());
+
+  // Historial de intentos de VO₂ máx.: solo cuentan las salidas marcadas.
+  const vo2Summary = useMemo(
+    () => summarizeVo2Tests(rides, settings, vo2Params),
+    [rides, settings, vo2Params],
+  );
+
+  const handleToggleVo2Test = useCallback((rideId: string, value: boolean) => {
+    setRides((prev) => {
+      const next = prev.map((r) => (r.id === rideId ? { ...r, vo2Test: value } : r));
+      void saveRides(next);
+      return next;
+    });
+  }, []);
 
   const handleSelectRide = useCallback((id: string) => {
     setSelectedRideId(id);
@@ -360,6 +379,15 @@ export function App() {
                 <ZonesPanel ride={selectedRide} settings={settings} />
                 {hasSplitsPanelContent && <SplitsPanel ride={selectedRide} settings={settings} />}
               </div>
+
+              <Vo2MaxPanel
+                ride={selectedRide}
+                settings={settings}
+                params={vo2Params}
+                summary={vo2Summary}
+                onToggleTest={handleToggleVo2Test}
+                onParamsChange={setVo2Params}
+              />
             </>
           )}
         </main>
