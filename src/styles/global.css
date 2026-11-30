@@ -156,6 +156,10 @@ table th {
   grid-template-columns: 44px minmax(0, 1fr);
 }
 
+.etapa-layout--full {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .etapa-main {
   min-width: 0;
   display: flex;
