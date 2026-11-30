@@ -8,6 +8,7 @@ interface UploadDropzoneProps {
   errorMessages: string[];
   onDismissError: () => void;
   onFilesSelected: (files: FileList | File[]) => void;
+  compact?: boolean;
 }
 
 export function UploadDropzone({
@@ -16,28 +17,25 @@ export function UploadDropzone({
   errorMessages,
   onDismissError,
   onFilesSelected,
+  compact = false,
 }: UploadDropzoneProps) {
   const internalRef = useRef<HTMLInputElement | null>(null);
   const resolvedRef = inputRef ?? internalRef;
   const [isDragging, setIsDragging] = useState(false);
 
-  const handleDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDragOver = (e: React.DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
-    e.stopPropagation();
     if (!isDragging) setIsDragging(true);
   };
 
-  const handleDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const handleDragLeave = () => {
     setIsDragging(false);
   };
 
-  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+  const handleDrop = (e: React.DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
-    e.stopPropagation();
     setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+    if (!isLoading && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
       onFilesSelected(e.dataTransfer.files);
     }
   };
@@ -50,51 +48,44 @@ export function UploadDropzone({
   };
 
   return (
-    <div className="upload-dropzone-wrap">
-      <div
-        className={`upload-dropzone ${isDragging ? 'is-dragging' : ''} ${isLoading ? 'is-loading' : ''}`}
+    <div className={`upload-dropzone-wrap ${compact ? 'is-compact' : ''}`}>
+      <input
+        ref={resolvedRef}
+        type="file"
+        accept=".fit,.gpx"
+        multiple
+        className="upload-input-hidden"
+        onChange={handleInputChange}
+      />
+
+      <button
+        type="button"
+        className={`upload-bar ${compact ? 'is-compact' : ''} ${isDragging ? 'is-dragging' : ''} ${isLoading ? 'is-loading' : ''}`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         onClick={() => !isLoading && resolvedRef.current?.click()}
-        onKeyDown={(e) => {
-          if ((e.key === 'Enter' || e.key === ' ') && !isLoading) {
-            e.preventDefault();
-            resolvedRef.current?.click();
-          }
-        }}
-        role="button"
-        tabIndex={0}
+        disabled={isLoading}
         aria-label="Subir archivos de entrenamiento .FIT o .GPX"
+        title="Subir o arrastrar archivos .FIT / .GPX"
       >
-        <input
-          ref={resolvedRef}
-          type="file"
-          accept=".fit,.gpx"
-          multiple
-          className="upload-input-hidden"
-          onChange={handleInputChange}
-        />
-        <div className="upload-dropzone-icon" aria-hidden="true">
+        <span className="upload-bar-icon" aria-hidden="true">
           {isLoading ? (
-            <Loader2 size={18} className="upload-spin" />
+            <Loader2 size={14} className="upload-spin" />
           ) : (
-            <FileUp size={18} />
+            <FileUp size={14} />
           )}
-        </div>
-        <div className="upload-dropzone-copy">
-          <span className="upload-dropzone-title">
-            {isLoading ? 'Procesando archivo...' : 'Arrastra archivos .FIT o .GPX'}
+        </span>
+        {!compact && (
+          <span className="upload-bar-label">
+            {isLoading ? 'Procesando...' : 'Subir .FIT / .GPX'}
           </span>
-          <span className="upload-dropzone-sub">
-            o haz clic para seleccionar varios
-          </span>
-        </div>
-      </div>
+        )}
+      </button>
 
-      {errorMessages.length > 0 && (
+      {!compact && errorMessages.length > 0 && (
         <div className="upload-error-alert" role="alert">
-          <AlertCircle size={15} className="upload-error-icon" aria-hidden="true" />
+          <AlertCircle size={14} className="upload-error-icon" aria-hidden="true" />
           <div className="upload-error-list">
             {errorMessages.map((msg, idx) => (
               <p key={idx}>{msg}</p>
@@ -106,7 +97,7 @@ export function UploadDropzone({
             onClick={onDismissError}
             aria-label="Cerrar alerta de error"
           >
-            <X size={14} />
+            <X size={13} />
           </button>
         </div>
       )}

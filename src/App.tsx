@@ -62,6 +62,7 @@ export function App() {
 
   const [isUploading, setIsUploading] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [stravaModalOpen, setStravaModalOpen] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -181,6 +182,7 @@ export function App() {
 
       if (errors.length > 0) {
         setUploadErrors(errors);
+        setSidebarCollapsed(false);
       }
       setIsUploading(false);
     },
@@ -238,7 +240,7 @@ export function App() {
         onOpenStrava={() => setStravaModalOpen(true)}
       />
 
-      <div className="etapa-layout">
+      <div className={`etapa-layout ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
         <RideSidebar
           rides={rides}
           selectedRideId={selectedRide?.id ?? null}
@@ -249,6 +251,8 @@ export function App() {
           uploadErrors={uploadErrors}
           onDismissUploadErrors={() => setUploadErrors([])}
           onFilesSelected={handleFilesSelected}
+          isCollapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
         />
 
         <main className="etapa-main">
@@ -287,25 +291,23 @@ export function App() {
             <>
               <section className="stage-banner panel" aria-label="Resumen de la salida">
                 <div className="stage-banner-top">
-                  <div className="stage-title-wrap">
-                    <h1 className="stage-title">{selectedRide.name}</h1>
-                    <div className="stage-meta">
+                  <h1 className="stage-title">{selectedRide.name}</h1>
+                  <div className="stage-meta">
+                    <span className="stage-meta-item">
+                      <Calendar size={12.5} aria-hidden="true" />
+                      <span className="stage-date-text">
+                        {formatLongDateEs(selectedRide.dateIso)}
+                      </span>
+                    </span>
+                    {selectedRide.location && (
                       <span className="stage-meta-item">
-                        <Calendar size={13} aria-hidden="true" />
-                        <span className="stage-date-text">
-                          {formatLongDateEs(selectedRide.dateIso)}
-                        </span>
+                        <MapPin size={12.5} aria-hidden="true" />
+                        <span>{selectedRide.location}</span>
                       </span>
-                      {selectedRide.location && (
-                        <span className="stage-meta-item">
-                          <MapPin size={13} aria-hidden="true" />
-                          <span>{selectedRide.location}</span>
-                        </span>
-                      )}
-                      <span className="stage-source-pill">
-                        {SOURCE_BADGES[selectedRide.source]}
-                      </span>
-                    </div>
+                    )}
+                    <span className="stage-source-pill">
+                      {SOURCE_BADGES[selectedRide.source]}
+                    </span>
                   </div>
                 </div>
 
