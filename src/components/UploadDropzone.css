@@ -41,9 +41,9 @@
 
 .upload-bar:hover:not(:disabled),
 .upload-bar.is-dragging {
-  border-color: var(--accent-cobalt);
-  background-color: var(--accent-cobalt-soft);
-  color: var(--accent-cobalt);
+  border-color: var(--ui-ink);
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .upload-bar.is-loading {
@@ -58,13 +58,14 @@
   border-style: solid;
   border-color: var(--border-hairline);
   background-color: var(--bg-subtle);
-  color: var(--accent-cobalt);
+  color: var(--text-primary);
 }
 
 .upload-bar.is-compact:hover:not(:disabled),
 .upload-bar.is-compact.is-dragging {
-  border-color: var(--accent-cobalt);
-  background-color: var(--accent-cobalt-soft);
+  border-color: var(--ui-ink);
+  background-color: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .upload-bar-icon {
@@ -72,7 +73,12 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: var(--accent-cobalt);
+  color: var(--text-secondary);
+}
+
+.upload-bar:hover:not(:disabled) .upload-bar-icon,
+.upload-bar.is-dragging .upload-bar-icon {
+  color: var(--text-primary);
 }
 
 .upload-bar-label {

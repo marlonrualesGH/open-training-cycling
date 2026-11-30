@@ -16,9 +16,16 @@
   --text-secondary: #5A646E;
   --text-muted: #86909A;
 
+  /* UI controls (sober charcoal & stone) */
+  --ui-ink: #14191F;
+  --ui-ink-hover: #252E38;
+  --ui-ink-soft: rgba(20, 25, 31, 0.06);
+  --ui-ink-ring: rgba(20, 25, 31, 0.14);
+  --ui-surface-selected: #ECEFE9;
+
   /* Telemetry & semantic accents */
   --accent-cobalt: #1B5E9E;
-  --accent-primary: #1B5E9E;
+  --accent-primary: #14191F;
   --accent-cobalt-soft: rgba(27, 94, 158, 0.1);
 
   --accent-ochre: #C97A16;
@@ -56,7 +63,7 @@
   --space-8: 32px;
 
   /* Focus ring */
-  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px #1B5E9E;
+  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px #14191F;
 
   /* Subtle elevation (hairline-first aesthetic, minimal shadow for modals only) */
   --shadow-modal: 0 12px 32px rgba(20, 25, 31, 0.12), 0 0 0 1px #E3E6DE;

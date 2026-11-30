@@ -269,15 +269,6 @@ export function TelemetryChart({
                 onClick={() => toggleOverlay(cfg.key)}
                 className={`telemetry-toggle-pill ${isOn ? 'is-active' : ''}`}
                 aria-pressed={isOn}
-                style={
-                  isOn
-                    ? {
-                        borderColor: cfg.color,
-                        color: cfg.color,
-                        backgroundColor: 'var(--bg-panel)',
-                      }
-                    : undefined
-                }
               >
                 <span
                   className="telemetry-toggle-dot"

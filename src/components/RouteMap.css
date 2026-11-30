@@ -20,7 +20,7 @@
 }
 
 .route-map-icon {
-  color: var(--accent-pine);
+  color: var(--text-secondary);
 }
 
 .route-map-title {
@@ -44,6 +44,10 @@
   font-weight: 600;
   border-radius: 3px;
   color: var(--text-secondary);
+}
+
+.route-mode-btn:hover:not(:disabled) {
+  color: var(--text-primary);
 }
 
 .route-mode-btn.is-active {
@@ -274,7 +278,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent-cobalt);
+  color: var(--text-secondary);
 }
 
 .route-map-indoor h3 {

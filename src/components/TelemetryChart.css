@@ -21,7 +21,7 @@
 }
 
 .telemetry-chart-icon {
-  color: var(--accent-ochre);
+  color: var(--text-secondary);
 }
 
 .telemetry-chart-title {
@@ -40,15 +40,15 @@
 .telemetry-toggle-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 9px;
+  gap: 6px;
+  padding: 3px 10px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border-hairline);
   background-color: var(--bg-subtle);
   font-size: 11px;
   font-weight: 600;
   color: var(--text-secondary);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
 .telemetry-toggle-pill:hover:not(:disabled) {
@@ -56,10 +56,24 @@
   color: var(--text-primary);
 }
 
+.telemetry-toggle-pill.is-active {
+  background-color: var(--bg-panel);
+  border-color: var(--ui-ink);
+  color: var(--text-primary);
+  box-shadow: 0 1px 2px rgba(20, 25, 31, 0.06);
+}
+
 .telemetry-toggle-dot {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition: opacity 120ms ease;
+}
+
+.telemetry-toggle-pill.is-active .telemetry-toggle-dot {
+  opacity: 1;
 }
 
 .telemetry-readout-bar {
