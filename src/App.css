@@ -4,118 +4,29 @@
   flex-direction: column;
 }
 
-.stage-banner {
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.stage-banner-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-}
-
-.stage-title {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  color: var(--text-primary);
-  line-height: 1.25;
+/* Framing adjustments for RouteMap inside the redesigned Bento cockpit (without editing RouteMap.tsx) */
+.etapa-hero-grid > * {
   min-width: 0;
 }
 
-.stage-meta {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 12px;
-  font-size: 12px;
-  color: var(--text-secondary);
+.etapa-hero-grid .route-map {
+  min-height: 390px;
 }
 
-.stage-meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.etapa-hero-grid .route-map-header {
+  padding: 10px 14px;
 }
 
-.stage-date-text::first-letter {
-  text-transform: uppercase;
+.etapa-hero-grid .route-map-canvas-wrap {
+  min-height: 298px;
 }
 
-.stage-source-pill {
-  padding: 1px 7px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
-  background-color: var(--bg-subtle);
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-secondary);
+.etapa-hero-grid .route-map-footer {
+  padding: 8px 14px;
 }
 
-.telemetry-strip {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: var(--space-2) var(--space-3);
-  padding-top: 10px;
-  border-top: 1px solid var(--border-hairline);
-}
-
-.telemetry-strip.is-no-power {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.telemetry-metric {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+.etapa-detail-grid > * {
   min-width: 0;
-}
-
-.telemetry-metric-label {
-  font-size: 11px;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.telemetry-metric-value {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
-  white-space: nowrap;
-}
-
-.telemetry-metric-value span {
-  font-size: 11.5px;
-  font-weight: 500;
-  color: var(--text-muted);
-}
-
-.telemetry-metric-value.is-ele {
-  color: var(--accent-ochre);
-}
-
-.telemetry-metric-value.is-power {
-  color: var(--accent-cobalt);
-}
-
-.telemetry-metric-value.is-hr {
-  color: var(--accent-crimson);
-}
-
-.telemetry-if-sub {
-  margin-left: 3px;
-  font-size: 11px !important;
-  color: var(--text-secondary) !important;
 }
 
 .etapa-empty-stage {
@@ -162,33 +73,11 @@
 }
 
 @media (max-width: 1180px) {
-  .telemetry-strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  .etapa-hero-grid .route-map {
+    min-height: 340px;
   }
 
-  .telemetry-strip.is-no-power {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 860px) {
-  .stage-banner-top {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
-}
-
-@media (max-width: 640px) {
-  .stage-banner {
-    padding: var(--space-3);
-  }
-
-  .stage-title {
-    font-size: 17.5px;
-  }
-
-  .telemetry-strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .etapa-hero-grid .route-map-canvas-wrap {
+    min-height: 256px;
   }
 }

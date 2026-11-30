@@ -1,15 +1,15 @@
 :root {
   /* Surfaces */
-  --bg-canvas: #F7F8F5;
-  --bg-app: #F7F8F5;
+  --bg-canvas: #F5F6F2;
+  --bg-app: #F5F6F2;
   --bg-panel: #FFFFFF;
   --bg-subtle: #EFF2EC;
   --bg-surface: #EFF2EC;
   --bg-hover: #E8ECE4;
 
   /* Borders */
-  --border-hairline: #E3E6DE;
-  --border-strong: #CDD3C7;
+  --border-hairline: #DFE3DA;
+  --border-strong: #C9D0C2;
 
   /* Typography colors */
   --text-primary: #14191F;
@@ -55,9 +55,21 @@
   --space-6: 24px;
   --space-8: 32px;
 
+  /* Grade & terrain spectrum */
+  --grade-easy: #2D7D5F;
+  --grade-moderate: #D48A18;
+  --grade-steep: #DC5A22;
+  --grade-extreme: #B8292F;
+
+  --terrain-climb: #C97A16;
+  --terrain-flat: #5C7691;
+  --terrain-descent: #2D7D5F;
+
   /* Focus ring */
   --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px #1B5E9E;
 
-  /* Subtle elevation (hairline-first aesthetic, minimal shadow for modals only) */
+  /* Subtle elevation (hairline-first aesthetic + crisp floating layers) */
+  --shadow-panel: 0 1px 2px rgba(20, 25, 31, 0.035);
+  --shadow-floating: 0 8px 24px rgba(20, 25, 31, 0.12), 0 0 0 1px rgba(20, 25, 31, 0.06);
   --shadow-modal: 0 12px 32px rgba(20, 25, 31, 0.12), 0 0 0 1px #E3E6DE;
 }

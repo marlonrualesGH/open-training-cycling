@@ -85,7 +85,8 @@ table th {
 .panel {
   background-color: var(--bg-panel);
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  border-radius: 10px;
+  box-shadow: var(--shadow-panel);
 }
 
 .panel-subtle {
@@ -164,19 +165,21 @@ table th {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 14px;
 }
 
 .etapa-hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7.5fr);
+  gap: 14px;
+  align-items: stretch;
 }
 
 .etapa-detail-grid {
   display: grid;
   grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: var(--space-3);
+  gap: 14px;
+  align-items: start;
 }
 
 @media (max-width: 1180px) {
