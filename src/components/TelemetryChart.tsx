@@ -218,9 +218,11 @@ export function TelemetryChart({
 
       const rawVals = sampledIndices.map((idx) => lane.accessor(pts[idx]));
       const dispVals =
-        (lane.key === 'power' || lane.key === 'cad') && sampledIndices.length > 90
-          ? smoothDisplayValues(rawVals, 1)
-          : rawVals;
+        lane.key === 'speed'
+          ? rawVals.map((v) => (v !== undefined && v > 115 ? undefined : v))
+          : (lane.key === 'power' || lane.key === 'cad') && sampledIndices.length > 90
+            ? smoothDisplayValues(rawVals, 1)
+            : rawVals;
 
       let minV = Infinity;
       let maxV = -Infinity;

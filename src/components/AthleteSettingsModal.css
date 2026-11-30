@@ -232,9 +232,9 @@
 }
 
 .settings-sensor-card.is-enabled .settings-sensor-icon {
-  background: var(--ink);
-  border-color: var(--ink);
-  color: var(--bg);
+  background: var(--bg-subtle);
+  border-color: var(--rule-strong);
+  color: var(--ink);
 }
 
 .settings-sensor-title {
