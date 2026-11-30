@@ -10,6 +10,7 @@ interface RouteMapProps {
   hoveredIndex: number | null;
   onHoverIndex: (idx: number | null) => void;
   ftpWatts: number;
+  hasPowerMeter?: boolean;
 }
 
 type ColorMode = 'elevation' | 'power';
@@ -82,14 +83,20 @@ function formatDuration(seconds: number): string {
   return h > 0 ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
 }
 
-export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMapProps) {
+export function RouteMap({
+  ride,
+  hoveredIndex,
+  onHoverIndex,
+  ftpWatts,
+  hasPowerMeter = true,
+}: RouteMapProps) {
   const hasPower = useMemo(
-    () => ride.points.some((p) => p.powerW !== undefined && p.powerW > 0),
-    [ride.points],
+    () => hasPowerMeter && ride.points.some((p) => p.powerW !== undefined && p.powerW > 0),
+    [ride.points, hasPowerMeter],
   );
   const [colorMode, setColorMode] = useState<ColorMode>('elevation');
   const [tileStyle, setTileStyle] = useState<TileStyle>('voyager');
-  const activeMode: ColorMode = colorMode === 'power' && !hasPower ? 'elevation' : colorMode;
+  const activeMode: ColorMode = !hasPowerMeter || (colorMode === 'power' && !hasPower) ? 'elevation' : colorMode;
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -401,14 +408,15 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
           </div>
           <h3>Sesión en rodillo / sin señal GPS</h3>
           <p>
-            Esta salida no contiene coordenadas geográficas. La telemetría de potencia,
-            frecuencia cardíaca y cadencia se muestra en el perfil sincronizado.
+            {hasPowerMeter
+              ? 'Esta salida no contiene coordenadas geográficas. La telemetría de potencia, frecuencia cardíaca y cadencia se muestra en el perfil sincronizado.'
+              : 'Esta salida no contiene coordenadas geográficas. La telemetría de frecuencia cardíaca, velocidad y cadencia se muestra en el perfil sincronizado.'}
           </p>
           <div className="route-map-indoor-stats tabular-nums">
             <span>{formatDuration(ride.summary.movingTimeSec)}</span>
             <span>·</span>
             <span>{ride.summary.distanceKm.toFixed(1)} km</span>
-            {ride.summary.avgPowerW !== undefined && (
+            {hasPowerMeter && ride.summary.avgPowerW !== undefined && (
               <>
                 <span>·</span>
                 <span>{Math.round(ride.summary.avgPowerW)} W medios</span>
@@ -438,15 +446,17 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
           >
             Altitud
           </button>
-          <button
-            type="button"
-            className={`route-mode-btn ${activeMode === 'power' ? 'is-active' : ''}`}
-            disabled={!hasPower}
-            title={hasPower ? 'Colorear por zonas de potencia' : 'Sin datos de potencia'}
-            onClick={() => setColorMode('power')}
-          >
-            Potencia
-          </button>
+          {hasPowerMeter && (
+            <button
+              type="button"
+              className={`route-mode-btn ${activeMode === 'power' ? 'is-active' : ''}`}
+              disabled={!hasPower}
+              title={hasPower ? 'Colorear por zonas de potencia' : 'Sin datos de potencia'}
+              onClick={() => setColorMode('power')}
+            >
+              Potencia
+            </button>
+          )}
         </div>
       </div>
 
@@ -489,7 +499,7 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
             {hoveredTrackPoint.elevationM !== undefined && (
               <span>{Math.round(hoveredTrackPoint.elevationM)} m</span>
             )}
-            {hoveredTrackPoint.powerW !== undefined && (
+            {hasPowerMeter && hoveredTrackPoint.powerW !== undefined && (
               <span>{Math.round(hoveredTrackPoint.powerW)} W</span>
             )}
           </div>
