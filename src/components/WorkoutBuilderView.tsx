@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowDown,
@@ -18,25 +18,36 @@ import {
   TrendingUp,
   Zap,
 } from 'lucide-react';
+import { getHrZoneMethodLabel } from '../lib/analytics';
 import {
   WORKOUT_TEMPLATES,
   clampPctForMetric,
   computeStepDurationSec,
   computeWorkoutMetrics,
+  convertWorkoutHrBasis,
   convertWorkoutMetric,
   createBlankWorkout,
+  createQuickWorkoutStep,
   createWorkoutId,
   deleteWorkoutFromStorage,
+  ensureHrWorkoutsSeeded,
   exportWorkoutToJson,
   exportWorkoutToZwo,
   flattenWorkoutSteps,
   formatAbsoluteRange,
   formatClockDuration,
   formatWorkoutDuration,
+  getActiveHrBasis,
+  getMaxPctForMetric,
+  getMetricReferenceBadge,
+  getPctUnitLabel,
+  getSafeLthrBpm,
+  getThresholdPctForMetric,
+  getWorkoutZones,
   getZoneForPct,
-  getZonesForMetric,
   isRampBlockType,
-  loadWorkouts,
+  loadWorkoutsForSettings,
+  saveWorkouts,
   upsertWorkout,
 } from '../lib/workoutStorage';
 import type { AthleteSettings } from '../types/ride';
@@ -94,95 +105,6 @@ function triggerFileDownload(content: string, fileName: string, mimeType: string
   URL.revokeObjectURL(url);
 }
 
-function makeQuickStep(
-  type: WorkoutBlockType,
-  metric: WorkoutTargetMetric,
-): WorkoutStep {
-  const isPower = metric === 'power';
-  switch (type) {
-    case 'warmup':
-      return {
-        id: createWorkoutId('st'),
-        type: 'warmup',
-        label: 'Calentamiento',
-        durationSec: 600,
-        targetMinPct: isPower ? 50 : 58,
-        targetMaxPct: isPower ? 72 : 70,
-        cadenceRpm: 90,
-      };
-    case 'interval':
-      return {
-        id: createWorkoutId('st'),
-        type: 'interval',
-        label: 'Intervalo principal',
-        durationSec: 300,
-        targetMinPct: isPower ? 95 : 84,
-        targetMaxPct: isPower ? 100 : 88,
-        cadenceRpm: 92,
-      };
-    case 'recovery':
-      return {
-        id: createWorkoutId('st'),
-        type: 'recovery',
-        label: 'Recuperación Z1',
-        durationSec: 180,
-        targetMinPct: isPower ? 52 : 58,
-        targetMaxPct: isPower ? 52 : 58,
-        cadenceRpm: 85,
-      };
-    case 'ramp':
-      return {
-        id: createWorkoutId('st'),
-        type: 'ramp',
-        label: 'Rampa progresiva',
-        durationSec: 360,
-        targetMinPct: isPower ? 70 : 68,
-        targetMaxPct: isPower ? 105 : 88,
-        cadenceRpm: 92,
-      };
-    case 'cooldown':
-      return {
-        id: createWorkoutId('st'),
-        type: 'cooldown',
-        label: 'Enfriamiento',
-        durationSec: 600,
-        targetMinPct: isPower ? 62 : 65,
-        targetMaxPct: isPower ? 45 : 54,
-        cadenceRpm: 84,
-      };
-    case 'repeats':
-      return {
-        id: createWorkoutId('st'),
-        type: 'repeats',
-        label: 'Serie repetida 4×',
-        durationSec: 0,
-        targetMinPct: isPower ? 100 : 86,
-        targetMaxPct: isPower ? 105 : 90,
-        repeatsCount: 4,
-        repeatSteps: [
-          {
-            id: createWorkoutId('sub'),
-            type: 'interval',
-            label: 'Esfuerzo',
-            durationSec: 180,
-            targetMinPct: isPower ? 105 : 88,
-            targetMaxPct: isPower ? 108 : 91,
-            cadenceRpm: 95,
-          },
-          {
-            id: createWorkoutId('sub'),
-            type: 'recovery',
-            label: 'Recuperación',
-            durationSec: 180,
-            targetMinPct: isPower ? 52 : 58,
-            targetMaxPct: isPower ? 52 : 58,
-            cadenceRpm: 85,
-          },
-        ],
-      };
-  }
-}
-
 interface DurationInputsProps {
   durationSec: number;
   onChange: (nextSec: number) => void;
@@ -231,10 +153,16 @@ function DurationInputs({ durationSec, onChange }: DurationInputsProps) {
 interface ZoneQuickPickProps {
   zones: WorkoutZoneDefinition[];
   activeZoneId: string;
+  pctUnitLabel: string;
   onSelectZone: (zone: WorkoutZoneDefinition) => void;
 }
 
-function ZoneQuickPick({ zones, activeZoneId, onSelectZone }: ZoneQuickPickProps) {
+function ZoneQuickPick({
+  zones,
+  activeZoneId,
+  pctUnitLabel,
+  onSelectZone,
+}: ZoneQuickPickProps) {
   return (
     <div className="wb-zone-pills" role="group" aria-label="Zonas rápidas">
       {zones.map((z) => {
@@ -249,7 +177,7 @@ function ZoneQuickPick({ zones, activeZoneId, onSelectZone }: ZoneQuickPickProps
               backgroundColor: isActive ? z.color : undefined,
               color: isActive ? '#ffffff' : z.color,
             }}
-            title={`${z.id} · ${z.name} (${z.defaultMinPct}–${z.defaultMaxPct}%)`}
+            title={`${z.id} · ${z.name} · ${z.rangeLabel} (${z.defaultMinPct}–${z.defaultMaxPct} ${pctUnitLabel})`}
             onClick={() => onSelectZone(z)}
           >
             {z.id}
@@ -260,12 +188,30 @@ function ZoneQuickPick({ zones, activeZoneId, onSelectZone }: ZoneQuickPickProps
   );
 }
 
+function pickInitialWorkout(
+  workouts: StructuredWorkout[],
+  settings: AthleteSettings,
+): StructuredWorkout {
+  const candidates = settings.hasPowerMeter
+    ? workouts
+    : workouts.filter((w) => w.targetMetric === 'hr');
+  const first = candidates[0];
+  if (first) {
+    const cloned = structuredClone(first);
+    return cloned.targetMetric === 'hr'
+      ? convertWorkoutHrBasis(cloned, settings)
+      : cloned;
+  }
+  return createBlankWorkout(settings.hasPowerMeter ? 'power' : 'hr', settings);
+}
+
 export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
-  const [savedWorkouts, setSavedWorkouts] = useState<StructuredWorkout[]>(() => loadWorkouts());
-  const [draft, setDraft] = useState<StructuredWorkout>(() => {
-    const initial = loadWorkouts();
-    return initial[0] ? structuredClone(initial[0]) : createBlankWorkout('power');
-  });
+  const [savedWorkouts, setSavedWorkouts] = useState<StructuredWorkout[]>(() =>
+    loadWorkoutsForSettings(settings),
+  );
+  const [draft, setDraft] = useState<StructuredWorkout>(() =>
+    pickInitialWorkout(savedWorkouts, settings),
+  );
   const [selectedStepId, setSelectedStepId] = useState<string | null>(
     () => draft.steps[0]?.id ?? null,
   );
@@ -277,23 +223,111 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
   const [isDirty, setIsDirty] = useState(false);
   const [justSaved, setJustSaved] = useState(false);
 
+  const savedWorkoutsRef = useRef(savedWorkouts);
+  savedWorkoutsRef.current = savedWorkouts;
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+
   useEffect(() => {
     if (!justSaved) return;
     const timer = window.setTimeout(() => setJustSaved(false), 1800);
     return () => window.clearTimeout(timer);
   }, [justSaved]);
 
-  const metrics = useMemo(() => computeWorkoutMetrics(draft, settings), [draft, settings]);
-  const segments = useMemo(
-    () => flattenWorkoutSteps(draft.steps, draft.targetMetric),
-    [draft.steps, draft.targetMetric],
+  // Keep workouts library and active draft synchronized when Options change
+  useEffect(() => {
+    let currentList = savedWorkoutsRef.current;
+    if (!settings.hasPowerMeter) {
+      const seeded = ensureHrWorkoutsSeeded(currentList, settings);
+      if (seeded.changed) {
+        currentList = seeded.workouts;
+        saveWorkouts(currentList);
+        setSavedWorkouts(currentList);
+      }
+    }
+
+    const currentDraft = draftRef.current;
+    const targetBasis = getActiveHrBasis(settings);
+
+    if (!settings.hasPowerMeter && currentDraft.targetMetric === 'power') {
+      const nextHr = pickInitialWorkout(currentList, settings);
+      setDraft(nextHr);
+      setSelectedStepId(nextHr.steps[0]?.id ?? null);
+      setHoveredSegment(null);
+      setIsDirty(false);
+      setJustSaved(false);
+      return;
+    }
+
+    if (
+      currentDraft.targetMetric === 'hr' &&
+      (currentDraft.hrBasis ?? 'max_hr') !== targetBasis
+    ) {
+      setDraft((prev) => convertWorkoutHrBasis(prev, settings));
+    }
+  }, [settings]);
+
+  // Always render an HR-consistent workout even on the transition frame
+  const renderDraft = useMemo(() => {
+    if (!settings.hasPowerMeter && draft.targetMetric === 'power') {
+      return pickInitialWorkout(savedWorkouts, settings);
+    }
+    if (
+      draft.targetMetric === 'hr' &&
+      (draft.hrBasis ?? 'max_hr') !== getActiveHrBasis(settings)
+    ) {
+      return convertWorkoutHrBasis(draft, settings);
+    }
+    return draft;
+  }, [draft, savedWorkouts, settings]);
+
+  const visibleSavedWorkouts = useMemo(
+    () =>
+      settings.hasPowerMeter
+        ? savedWorkouts
+        : savedWorkouts.filter((wk) => wk.targetMetric === 'hr'),
+    [savedWorkouts, settings.hasPowerMeter],
   );
-  const zones = useMemo(() => getZonesForMetric(draft.targetMetric), [draft.targetMetric]);
+
+  const activeTemplateMetric: WorkoutTargetMetric = settings.hasPowerMeter
+    ? renderDraft.targetMetric
+    : 'hr';
+
+  const metrics = useMemo(
+    () => computeWorkoutMetrics(renderDraft, settings),
+    [renderDraft, settings],
+  );
+  const segments = useMemo(
+    () => flattenWorkoutSteps(renderDraft.steps, renderDraft.targetMetric, settings),
+    [renderDraft.steps, renderDraft.targetMetric, settings],
+  );
+  const zones = useMemo(
+    () => getWorkoutZones(renderDraft.targetMetric, settings),
+    [renderDraft.targetMetric, settings],
+  );
+
+  const pctUnitLabel = getPctUnitLabel(renderDraft.targetMetric, settings);
+  const hrPctUnitLabel = getPctUnitLabel('hr', settings);
+  const maxPct = getMaxPctForMetric(renderDraft.targetMetric, settings);
+  const metricRefLabel = getMetricReferenceBadge(renderDraft.targetMetric, settings);
+  const isFrielHr =
+    renderDraft.targetMetric === 'hr' && getActiveHrBasis(settings) === 'friel_lthr';
 
   const applyDraftUpdate = (updater: (prev: StructuredWorkout) => StructuredWorkout) => {
     setDraft((prev) => {
-      const next = updater(prev);
-      return { ...next, updatedAtIso: new Date().toISOString() };
+      const base =
+        !settings.hasPowerMeter && prev.targetMetric === 'power'
+          ? pickInitialWorkout(savedWorkoutsRef.current, settings)
+          : prev.targetMetric === 'hr' &&
+              (prev.hrBasis ?? 'max_hr') !== getActiveHrBasis(settings)
+            ? convertWorkoutHrBasis(prev, settings)
+            : prev;
+      const next = updater(base);
+      return {
+        ...next,
+        hrBasis: next.targetMetric === 'hr' ? getActiveHrBasis(settings) : undefined,
+        updatedAtIso: new Date().toISOString(),
+      };
     });
     setIsDirty(true);
     setJustSaved(false);
@@ -301,8 +335,10 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
 
   const handleSelectSavedWorkout = (workout: StructuredWorkout) => {
     const cloned = structuredClone(workout);
-    setDraft(cloned);
-    setSelectedStepId(cloned.steps[0]?.id ?? null);
+    const aligned =
+      cloned.targetMetric === 'hr' ? convertWorkoutHrBasis(cloned, settings) : cloned;
+    setDraft(aligned);
+    setSelectedStepId(aligned.steps[0]?.id ?? null);
     setHoveredSegment(null);
     setIsDirty(false);
     setJustSaved(false);
@@ -311,9 +347,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
   const handleLoadTemplate = (templateKey: string) => {
     const preset = WORKOUT_TEMPLATES.find((t) => t.templateKey === templateKey);
     if (!preset) return;
-    const created = preset.create();
-    // Give template a fresh copy ID if user wants to customize & save without clobbering,
-    // or keep readable title
+    const created = preset.create(activeTemplateMetric, settings);
     const copy: StructuredWorkout = {
       ...created,
       id: createWorkoutId('wk'),
@@ -326,7 +360,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
   };
 
   const handleNewWorkout = () => {
-    const blank = createBlankWorkout(draft.targetMetric);
+    const blank = createBlankWorkout(activeTemplateMetric, settings);
     setDraft(blank);
     setSelectedStepId(blank.steps[0]?.id ?? null);
     setHoveredSegment(null);
@@ -335,10 +369,12 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
   };
 
   const handleSaveWorkout = () => {
-    const cleanTitle = draft.title.trim() || 'Entrenamiento sin título';
+    const cleanTitle = renderDraft.title.trim() || 'Entrenamiento sin título';
     const toSave: StructuredWorkout = {
-      ...draft,
+      ...renderDraft,
       title: cleanTitle,
+      hrBasis:
+        renderDraft.targetMetric === 'hr' ? getActiveHrBasis(settings) : undefined,
       updatedAtIso: new Date().toISOString(),
     };
     const nextList = upsertWorkout(toSave);
@@ -351,9 +387,12 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
   const handleDeleteSaved = (id: string) => {
     const nextList = deleteWorkoutFromStorage(id);
     setSavedWorkouts(nextList);
-    if (draft.id === id) {
-      if (nextList[0]) {
-        handleSelectSavedWorkout(nextList[0]);
+    const nextVisible = settings.hasPowerMeter
+      ? nextList
+      : nextList.filter((w) => w.targetMetric === 'hr');
+    if (renderDraft.id === id) {
+      if (nextVisible[0]) {
+        handleSelectSavedWorkout(nextVisible[0]);
       } else {
         handleNewWorkout();
       }
@@ -361,12 +400,13 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
   };
 
   const handleSwitchMetric = (metric: WorkoutTargetMetric) => {
-    if (draft.targetMetric === metric) return;
-    applyDraftUpdate((prev) => convertWorkoutMetric(prev, metric));
+    if (metric === 'power' && !settings.hasPowerMeter) return;
+    if (renderDraft.targetMetric === metric) return;
+    applyDraftUpdate((prev) => convertWorkoutMetric(prev, metric, settings));
   };
 
   const handleAddStep = (type: WorkoutBlockType) => {
-    const newStep = makeQuickStep(type, draft.targetMetric);
+    const newStep = createQuickWorkoutStep(type, renderDraft.targetMetric, settings);
     applyDraftUpdate((prev) => ({
       ...prev,
       steps: [...prev.steps, newStep],
@@ -383,7 +423,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
 
   const handleMoveStep = (index: number, direction: -1 | 1) => {
     const targetIdx = index + direction;
-    if (targetIdx < 0 || targetIdx >= draft.steps.length) return;
+    if (targetIdx < 0 || targetIdx >= renderDraft.steps.length) return;
     applyDraftUpdate((prev) => {
       const copy = [...prev.steps];
       const [item] = copy.splice(index, 1);
@@ -393,7 +433,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
   };
 
   const handleDuplicateStep = (index: number) => {
-    const orig = draft.steps[index];
+    const orig = renderDraft.steps[index];
     if (!orig) return;
     const dup: WorkoutStep = {
       ...structuredClone(orig),
@@ -441,14 +481,18 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
   };
 
   const handleAddSubStep = (parentId: string) => {
-    const isPower = draft.targetMetric === 'power';
+    const templateStep = createQuickWorkoutStep(
+      'interval',
+      renderDraft.targetMetric,
+      settings,
+    );
     const newSub: WorkoutStep = {
       id: createWorkoutId('sub'),
       type: 'interval',
       label: 'Bloque',
       durationSec: 120,
-      targetMinPct: isPower ? 95 : 84,
-      targetMaxPct: isPower ? 100 : 88,
+      targetMinPct: templateStep.targetMinPct,
+      targetMaxPct: templateStep.targetMaxPct,
       cadenceRpm: 90,
     };
     applyDraftUpdate((prev) => ({
@@ -473,27 +517,38 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
   };
 
   const handleExportZwo = () => {
-    const xml = exportWorkoutToZwo(draft, settings);
-    triggerFileDownload(xml, `${slugifyFileName(draft.title)}.zwo`, 'application/xml;charset=utf-8');
+    const xml = exportWorkoutToZwo(renderDraft, settings);
+    triggerFileDownload(
+      xml,
+      `${slugifyFileName(renderDraft.title)}.zwo`,
+      'application/xml;charset=utf-8',
+    );
   };
 
   const handleExportJson = () => {
-    const json = exportWorkoutToJson(draft);
-    triggerFileDownload(json, `${slugifyFileName(draft.title)}.json`, 'application/json;charset=utf-8');
+    const json = exportWorkoutToJson(renderDraft);
+    triggerFileDownload(
+      json,
+      `${slugifyFileName(renderDraft.title)}.json`,
+      'application/json;charset=utf-8',
+    );
   };
 
   // Timeline chart geometry
   const chartData = useMemo(() => {
     const totalSec = Math.max(1, metrics.totalDurationSec);
+    const thresholdPct = getThresholdPctForMetric(renderDraft.targetMetric, settings);
     const maxSegPct = segments.reduce(
       (max, seg) => Math.max(max, seg.startPct, seg.endPct),
-      draft.targetMetric === 'power' ? 110 : 95,
+      renderDraft.targetMetric === 'power' ? 110 : isFrielHr ? 106 : 95,
     );
     const yMax =
-      draft.targetMetric === 'power'
+      renderDraft.targetMetric === 'power'
         ? Math.max(125, Math.ceil((maxSegPct + 12) / 20) * 20)
-        : Math.max(105, Math.ceil((maxSegPct + 6) / 10) * 10);
-    const yMin = 30;
+        : isFrielHr
+          ? Math.max(115, Math.min(125, Math.ceil((maxSegPct + 8) / 10) * 10))
+          : Math.max(105, Math.ceil((maxSegPct + 6) / 10) * 10);
+    const yMin = isFrielHr ? 50 : 30;
     const ySpan = yMax - yMin;
 
     const xOfSec = (sec: number) => PAD_L + (sec / totalSec) * PLOT_W;
@@ -511,7 +566,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
       repeatsCount: number;
     }> = [];
     let cursor = 0;
-    for (const step of draft.steps) {
+    for (const step of renderDraft.steps) {
       const stepDur = computeStepDurationSec(step);
       if (step.type === 'repeats' && stepDur > 0) {
         repeatBrackets.push({
@@ -524,10 +579,13 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
       cursor += stepDur;
     }
 
-    const yTicks =
-      draft.targetMetric === 'power'
-        ? [50, 75, 100, 125, 150].filter((v) => v <= yMax)
-        : [50, 65, 80, 95].filter((v) => v <= yMax);
+    const rawTicks =
+      renderDraft.targetMetric === 'power'
+        ? [50, 75, 100, 125, 150, 175, 200]
+        : isFrielHr
+          ? [60, 75, 90, 100, 110, 120]
+          : [50, 65, 80, 95];
+    const yTicks = rawTicks.filter((v) => v >= yMin && v <= yMax);
 
     const xTicks: number[] = [];
     const stepMinutes = totalSec <= 1800 ? 5 : totalSec <= 5400 ? 15 : 30;
@@ -541,7 +599,9 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
 
     return {
       totalSec,
+      yMin,
       yMax,
+      thresholdPct,
       xOfSec,
       yOfPct,
       baselineY,
@@ -549,12 +609,19 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
       yTicks,
       xTicks,
     };
-  }, [draft.steps, draft.targetMetric, metrics.totalDurationSec, segments]);
+  }, [
+    isFrielHr,
+    metrics.totalDurationSec,
+    renderDraft.steps,
+    renderDraft.targetMetric,
+    segments,
+    settings,
+  ]);
 
-  const metricRefLabel =
-    draft.targetMetric === 'power'
-      ? `FTP ${settings.ftpWatts} W`
-      : `FC máx. ${settings.maxHrBpm} ppm`;
+  const chartSubtitle =
+    renderDraft.targetMetric === 'power'
+      ? 'Haz clic en un bloque para editarlo o pasa el cursor para ver vatios exactos (% FTP).'
+      : `Haz clic en un bloque para editarlo o pasa el cursor para ver pulsaciones exactas (${pctUnitLabel} · ${getHrZoneMethodLabel(settings.hrZoneMethod)}).`;
 
   return (
     <div className="wb-shell">
@@ -588,8 +655,12 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                 className="wb-template-btn"
                 onClick={() => handleLoadTemplate(tpl.templateKey)}
               >
-                <span className="wb-template-title">{tpl.title}</span>
-                <span className="wb-template-sub">{tpl.subtitle}</span>
+                <span className="wb-template-title">
+                  {tpl.getTitle(activeTemplateMetric, settings)}
+                </span>
+                <span className="wb-template-sub">
+                  {tpl.getSubtitle(activeTemplateMetric, settings)}
+                </span>
               </button>
             ))}
           </div>
@@ -598,17 +669,17 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
         <div className="wb-library-block wb-saved-block">
           <div className="wb-library-label">
             <Layers size={12} aria-hidden="true" />
-            <span>Guardados ({savedWorkouts.length})</span>
+            <span>Guardados ({visibleSavedWorkouts.length})</span>
           </div>
-          {savedWorkouts.length === 0 ? (
+          {visibleSavedWorkouts.length === 0 ? (
             <p className="wb-empty-note">
               No hay entrenamientos guardados. Carga una plantilla o crea uno nuevo.
             </p>
           ) : (
             <ul className="wb-saved-list">
-              {savedWorkouts.map((wk) => {
+              {visibleSavedWorkouts.map((wk) => {
                 const wkSummary = computeWorkoutMetrics(wk, settings);
-                const isSelected = wk.id === draft.id;
+                const isSelected = wk.id === renderDraft.id;
                 return (
                   <li key={wk.id} className={`wb-saved-item ${isSelected ? 'is-selected' : ''}`}>
                     <button
@@ -654,7 +725,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
               <input
                 type="text"
                 className="wb-title-input"
-                value={draft.title}
+                value={renderDraft.title}
                 placeholder="Título del entrenamiento"
                 aria-label="Título del entrenamiento"
                 onChange={(e) =>
@@ -664,7 +735,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
               <input
                 type="text"
                 className="wb-desc-input"
-                value={draft.description}
+                value={renderDraft.description}
                 placeholder="Descripción u objetivo fisiológico de la sesión..."
                 aria-label="Descripción del entrenamiento"
                 onChange={(e) =>
@@ -675,25 +746,39 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
 
             <div className="wb-actions-group">
               <div className="wb-mode-wrap">
-                <div className="wb-mode-switch" role="group" aria-label="Métrica objetivo">
-                  <button
-                    type="button"
-                    className={`wb-mode-btn ${draft.targetMetric === 'power' ? 'is-active' : ''}`}
-                    onClick={() => handleSwitchMetric('power')}
-                  >
-                    <Zap size={13} aria-hidden="true" />
-                    <span>Potencia (% FTP)</span>
-                  </button>
-                  <button
-                    type="button"
-                    className={`wb-mode-btn ${draft.targetMetric === 'hr' ? 'is-active' : ''}`}
-                    onClick={() => handleSwitchMetric('hr')}
+                {settings.hasPowerMeter ? (
+                  <>
+                    <div className="wb-mode-switch" role="group" aria-label="Métrica objetivo">
+                      <button
+                        type="button"
+                        className={`wb-mode-btn ${renderDraft.targetMetric === 'power' ? 'is-active' : ''}`}
+                        onClick={() => handleSwitchMetric('power')}
+                      >
+                        <Zap size={13} aria-hidden="true" />
+                        <span>Potencia (% FTP)</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`wb-mode-btn ${renderDraft.targetMetric === 'hr' ? 'is-active' : ''}`}
+                        onClick={() => handleSwitchMetric('hr')}
+                      >
+                        <Heart size={13} aria-hidden="true" />
+                        <span>Frecuencia cardíaca ({hrPctUnitLabel})</span>
+                      </button>
+                    </div>
+                    <span className="wb-ref-badge tabular-nums">{metricRefLabel}</span>
+                  </>
+                ) : (
+                  <div
+                    className="wb-mode-indicator tabular-nums"
+                    aria-label="Modo frecuencia cardíaca activo"
                   >
                     <Heart size={13} aria-hidden="true" />
-                    <span>Frecuencia cardíaca (% FC)</span>
-                  </button>
-                </div>
-                <span className="wb-ref-badge tabular-nums">{metricRefLabel}</span>
+                    <span>Frecuencia cardíaca</span>
+                    <span className="wb-mode-indicator-sep">·</span>
+                    <span className="wb-mode-indicator-meta">{metricRefLabel}</span>
+                  </div>
+                )}
               </div>
 
               <div className="wb-export-btns">
@@ -742,7 +827,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
 
             <div className="wb-kpi">
               <span className="wb-kpi-label">
-                {draft.targetMetric === 'power' ? 'TSS estimado' : 'hrTSS estimado'}
+                {renderDraft.targetMetric === 'power' ? 'TSS estimado' : 'hrTSS estimado'}
               </span>
               <strong className="wb-kpi-value mono is-accent">
                 <Flame size={14} aria-hidden="true" />
@@ -766,7 +851,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                   {formatAbsoluteRange(
                     metrics.avgTargetPct,
                     metrics.avgTargetPct,
-                    draft.targetMetric,
+                    renderDraft.targetMetric,
                     settings,
                   )}
                 </span>
@@ -780,7 +865,11 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                   {metrics.zones
                     .filter((z) => z.seconds > 0)
                     .map((z) => (
-                      <span key={z.id} className="wb-zone-mini-item">
+                      <span
+                        key={z.id}
+                        className="wb-zone-mini-item"
+                        title={`${z.id} · ${z.name} (${z.rangeLabel})`}
+                      >
                         <i style={{ backgroundColor: z.color }} />
                         <span>
                           {z.id} {Math.round(z.pct)}%
@@ -800,7 +889,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                         width: `${Math.max(2, z.pct)}%`,
                         backgroundColor: z.color,
                       }}
-                      title={`${z.id} ${z.name}: ${formatWorkoutDuration(z.seconds)} (${z.pct}%)`}
+                      title={`${z.id} ${z.name} (${z.rangeLabel}): ${formatWorkoutDuration(z.seconds)} (${z.pct}%)`}
                     />
                   ))}
               </div>
@@ -813,18 +902,22 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
           <div className="wb-card-head">
             <div>
               <h3 className="wb-card-title">Perfil de bloques proporcional</h3>
-              <p className="wb-card-sub">
-                Haz clic en un bloque para editarlo o pasa el cursor para ver vatios / pulsaciones exactas.
-              </p>
+              <p className="wb-card-sub">{chartSubtitle}</p>
             </div>
-            <div className="wb-chart-legend">
-              {zones.map((z) => (
-                <span key={z.id} className="wb-chart-legend-item">
-                  <i style={{ backgroundColor: z.color }} />
-                  <span>{z.id}</span>
-                </span>
-              ))}
-            </div>
+          </div>
+
+          <div className="wb-zones-strip tabular-nums" aria-label="Zonas activas">
+            {zones.map((z) => (
+              <span
+                key={z.id}
+                className="wb-zone-chip"
+                title={`${z.id} · ${z.name} · ${z.rangeLabel} (${z.minPct}–${z.maxPct} ${pctUnitLabel})`}
+              >
+                <i style={{ backgroundColor: z.color }} />
+                <span className="wb-zone-chip-id">{z.id}</span>
+                <span className="wb-zone-chip-range">{z.rangeLabel}</span>
+              </span>
+            ))}
           </div>
 
           <div
@@ -846,9 +939,6 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                 {/* Horizontal grid & Y labels */}
                 {chartData.yTicks.map((tick) => {
                   const y = chartData.yOfPct(tick);
-                  const isThreshold =
-                    (draft.targetMetric === 'power' && tick === 100) ||
-                    (draft.targetMetric === 'hr' && tick === 80);
                   return (
                     <g key={tick}>
                       <line
@@ -856,9 +946,8 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                         x2={CHART_W - PAD_R}
                         y1={y}
                         y2={y}
-                        stroke={isThreshold ? '#C97A16' : '#E3E6DE'}
-                        strokeWidth={isThreshold ? 1.2 : 1}
-                        strokeDasharray={isThreshold ? '4 4' : undefined}
+                        stroke="#E3E6DE"
+                        strokeWidth={1}
                       />
                       <text
                         x={PAD_L - 8}
@@ -871,6 +960,34 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                     </g>
                   );
                 })}
+
+                {/* Threshold dashed reference line */}
+                {chartData.thresholdPct >= chartData.yMin &&
+                  chartData.thresholdPct <= chartData.yMax && (
+                    <g>
+                      <line
+                        x1={PAD_L}
+                        x2={CHART_W - PAD_R}
+                        y1={chartData.yOfPct(chartData.thresholdPct)}
+                        y2={chartData.yOfPct(chartData.thresholdPct)}
+                        stroke="#C97A16"
+                        strokeWidth={1.3}
+                        strokeDasharray="4 4"
+                      />
+                      <text
+                        x={CHART_W - PAD_R - 4}
+                        y={chartData.yOfPct(chartData.thresholdPct) - 4}
+                        textAnchor="end"
+                        className="wb-threshold-label"
+                      >
+                        {renderDraft.targetMetric === 'power'
+                          ? `FTP 100% · ${settings.ftpWatts} W`
+                          : isFrielHr
+                            ? `LTHR 100% · ${getSafeLthrBpm(settings)} ppm`
+                            : `Umbral ${chartData.thresholdPct}% · ${getSafeLthrBpm(settings)} ppm`}
+                      </text>
+                    </g>
+                  )}
 
                 {/* Repeat group brackets above bars */}
                 {chartData.repeatBrackets.map((br) => {
@@ -1010,15 +1127,15 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                   <span>·</span>
                   <span>
                     {hoveredSegment.segment.startPct === hoveredSegment.segment.endPct
-                      ? `${hoveredSegment.segment.startPct}%`
-                      : `${hoveredSegment.segment.startPct}→${hoveredSegment.segment.endPct}%`}
+                      ? `${hoveredSegment.segment.startPct} ${pctUnitLabel}`
+                      : `${hoveredSegment.segment.startPct}→${hoveredSegment.segment.endPct} ${pctUnitLabel}`}
                   </span>
                   <span>·</span>
                   <strong>
                     {formatAbsoluteRange(
                       hoveredSegment.segment.startPct,
                       hoveredSegment.segment.endPct,
-                      draft.targetMetric,
+                      renderDraft.targetMetric,
                       settings,
                     )}
                   </strong>
@@ -1092,18 +1209,18 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
             </div>
           </div>
 
-          {draft.steps.length === 0 ? (
+          {renderDraft.steps.length === 0 ? (
             <div className="wb-steps-empty">
               <p>Este entrenamiento no tiene bloques. Usa los botones de arriba para añadir el primero.</p>
             </div>
           ) : (
             <div className="wb-steps-list">
-              {draft.steps.map((step, index) => {
+              {renderDraft.steps.map((step, index) => {
                 const isSelected = step.id === selectedStepId;
                 const stepDuration = computeStepDurationSec(step);
                 const isRamp = isRampBlockType(step.type);
                 const avgPct = (step.targetMinPct + step.targetMaxPct) / 2;
-                const zone = getZoneForPct(avgPct, draft.targetMetric);
+                const zone = getZoneForPct(avgPct, renderDraft.targetMetric, settings);
 
                 return (
                   <div
@@ -1129,7 +1246,11 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                             onChange={(e) => {
                               const nextType = e.target.value as WorkoutBlockType;
                               if (nextType === 'repeats' && !step.repeatSteps?.length) {
-                                const freshRepeat = makeQuickStep('repeats', draft.targetMetric);
+                                const freshRepeat = createQuickWorkoutStep(
+                                  'repeats',
+                                  renderDraft.targetMetric,
+                                  settings,
+                                );
                                 handleUpdateStep(step.id, {
                                   type: 'repeats',
                                   repeatsCount: freshRepeat.repeatsCount,
@@ -1177,7 +1298,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                           <button
                             type="button"
                             className="wb-tool-btn"
-                            disabled={index === draft.steps.length - 1}
+                            disabled={index === renderDraft.steps.length - 1}
                             title="Bajar bloque"
                             aria-label="Bajar bloque"
                             onClick={(e) => {
@@ -1249,7 +1370,11 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                           <div className="wb-substeps-list">
                             {(step.repeatSteps ?? []).map((sub) => {
                               const subAvg = (sub.targetMinPct + sub.targetMaxPct) / 2;
-                              const subZone = getZoneForPct(subAvg, draft.targetMetric);
+                              const subZone = getZoneForPct(
+                                subAvg,
+                                renderDraft.targetMetric,
+                                settings,
+                              );
                               return (
                                 <div key={sub.id} className="wb-substep-row">
                                   <span
@@ -1275,19 +1400,23 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                                       })
                                     }
                                   />
-                                  <div className="wb-pct-group">
+                                  <div
+                                    className="wb-pct-group"
+                                    title={`Objetivo en ${pctUnitLabel}`}
+                                  >
                                     <label className="wb-mini-field">
                                       <input
                                         type="number"
                                         min={35}
-                                        max={draft.targetMetric === 'power' ? 220 : 102}
+                                        max={maxPct}
                                         value={sub.targetMinPct}
-                                        aria-label="Porcentaje mínimo"
+                                        aria-label={`Porcentaje mínimo (${pctUnitLabel})`}
                                         onChange={(e) =>
                                           handleUpdateSubStep(step.id, sub.id, {
                                             targetMinPct: clampPctForMetric(
                                               Number(e.target.value),
-                                              draft.targetMetric,
+                                              renderDraft.targetMetric,
+                                              settings,
                                             ),
                                           })
                                         }
@@ -1299,14 +1428,15 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                                       <input
                                         type="number"
                                         min={35}
-                                        max={draft.targetMetric === 'power' ? 220 : 102}
+                                        max={maxPct}
                                         value={sub.targetMaxPct}
-                                        aria-label="Porcentaje máximo"
+                                        aria-label={`Porcentaje máximo (${pctUnitLabel})`}
                                         onChange={(e) =>
                                           handleUpdateSubStep(step.id, sub.id, {
                                             targetMaxPct: clampPctForMetric(
                                               Number(e.target.value),
-                                              draft.targetMetric,
+                                              renderDraft.targetMetric,
+                                              settings,
                                             ),
                                           })
                                         }
@@ -1318,13 +1448,14 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                                     {formatAbsoluteRange(
                                       sub.targetMinPct,
                                       sub.targetMaxPct,
-                                      draft.targetMetric,
+                                      renderDraft.targetMetric,
                                       settings,
                                     )}
                                   </span>
                                   <ZoneQuickPick
                                     zones={zones}
                                     activeZoneId={subZone.id}
+                                    pctUnitLabel={pctUnitLabel}
                                     onSelectZone={(z) =>
                                       handleUpdateSubStep(step.id, sub.id, {
                                         targetMinPct: z.defaultMinPct,
@@ -1332,7 +1463,10 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                                       })
                                     }
                                   />
-                                  <label className="wb-mini-field wb-cadence-field" title="Cadencia objetivo (rpm)">
+                                  <label
+                                    className="wb-mini-field wb-cadence-field"
+                                    title="Cadencia objetivo (rpm)"
+                                  >
                                     <input
                                       type="number"
                                       min={40}
@@ -1380,22 +1514,23 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                           <div className="wb-control-cell">
                             <span className="wb-control-label">
                               {isRamp
-                                ? `Inicio → Fin (% ${draft.targetMetric === 'power' ? 'FTP' : 'FC'})`
-                                : `Objetivo (% ${draft.targetMetric === 'power' ? 'FTP' : 'FC'})`}
+                                ? `Inicio → Fin (${pctUnitLabel})`
+                                : `Objetivo (${pctUnitLabel})`}
                             </span>
                             <div className="wb-pct-group">
                               <label className="wb-mini-field">
                                 <input
                                   type="number"
                                   min={35}
-                                  max={draft.targetMetric === 'power' ? 220 : 102}
+                                  max={maxPct}
                                   value={step.targetMinPct}
-                                  aria-label="Objetivo mínimo porcentaje"
+                                  aria-label={`Objetivo mínimo (${pctUnitLabel})`}
                                   onChange={(e) =>
                                     handleUpdateStep(step.id, {
                                       targetMinPct: clampPctForMetric(
                                         Number(e.target.value),
-                                        draft.targetMetric,
+                                        renderDraft.targetMetric,
+                                        settings,
                                       ),
                                     })
                                   }
@@ -1407,14 +1542,15 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                                 <input
                                   type="number"
                                   min={35}
-                                  max={draft.targetMetric === 'power' ? 220 : 102}
+                                  max={maxPct}
                                   value={step.targetMaxPct}
-                                  aria-label="Objetivo máximo porcentaje"
+                                  aria-label={`Objetivo máximo (${pctUnitLabel})`}
                                   onChange={(e) =>
                                     handleUpdateStep(step.id, {
                                       targetMaxPct: clampPctForMetric(
                                         Number(e.target.value),
-                                        draft.targetMetric,
+                                        renderDraft.targetMetric,
+                                        settings,
                                       ),
                                     })
                                   }
@@ -1430,7 +1566,7 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                               {formatAbsoluteRange(
                                 step.targetMinPct,
                                 step.targetMaxPct,
-                                draft.targetMetric,
+                                renderDraft.targetMetric,
                                 settings,
                               )}
                             </span>
@@ -1441,9 +1577,18 @@ export function WorkoutBuilderView({ settings }: WorkoutBuilderViewProps) {
                             <ZoneQuickPick
                               zones={zones}
                               activeZoneId={zone.id}
+                              pctUnitLabel={pctUnitLabel}
                               onSelectZone={(z) =>
                                 handleUpdateStep(step.id, {
-                                  targetMinPct: isRamp ? z.minPct || 45 : z.defaultMinPct,
+                                  targetMinPct: isRamp
+                                    ? clampPctForMetric(
+                                        z.minPct > 0
+                                          ? z.minPct
+                                          : Math.max(35, z.defaultMinPct - 6),
+                                        renderDraft.targetMetric,
+                                        settings,
+                                      )
+                                    : z.defaultMinPct,
                                   targetMaxPct: z.defaultMaxPct,
                                 })
                               }
