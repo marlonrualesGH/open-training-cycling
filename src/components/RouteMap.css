@@ -73,6 +73,10 @@
   font-family: var(--font-sans);
 }
 
+.route-map-leaflet[data-tile-style='osm'] .leaflet-tile-pane {
+  filter: saturate(0.84) contrast(0.97);
+}
+
 .route-map-leaflet .leaflet-control-zoom {
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-sm);
@@ -123,8 +127,11 @@
   top: 10px;
   right: 10px;
   z-index: 1001;
+  max-width: calc(100% - 50px);
   display: inline-flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 6px;
 }
 

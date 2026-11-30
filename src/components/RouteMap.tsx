@@ -14,7 +14,7 @@ interface RouteMapProps {
 }
 
 type ColorMode = 'elevation' | 'power';
-type TileStyle = 'voyager' | 'topo';
+type TileStyle = 'osm' | 'cyclosm' | 'topo';
 
 interface GpsPoint {
   pointIndex: number;
@@ -24,31 +24,62 @@ interface GpsPoint {
   powerW?: number;
 }
 
-const TILE_LAYERS: Record<
-  TileStyle,
-  {
-    label: string;
-    url: string;
-    attribution: string;
-    subdomains: string;
-    maxZoom: number;
-  }
-> = {
-  voyager: {
+interface TileLayerConfig {
+  label: string;
+  url: string;
+  attribution: string;
+  subdomains?: string;
+  maxZoom: number;
+}
+
+const TILE_STYLE_ORDER: TileStyle[] = ['osm', 'cyclosm', 'topo'];
+
+const TILE_LAYERS: Record<TileStyle, TileLayerConfig> = {
+  osm: {
     label: 'Mapa',
-    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
-    subdomains: 'abcd',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
+    maxZoom: 19,
+  },
+  cyclosm: {
+    label: 'Ciclismo',
+    url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
+    attribution:
+      '&copy; OpenStreetMap contributors · <a href="https://www.cyclosm.org" target="_blank" rel="noreferrer">CyclOSM</a>',
+    subdomains: 'abc',
     maxZoom: 20,
   },
   topo: {
     label: 'Topo',
     url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    attribution: '&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap',
+    attribution:
+      '&copy; OpenStreetMap contributors, SRTM | &copy; <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC-BY-SA)',
     subdomains: 'abc',
     maxZoom: 17,
   },
 };
+
+const OSMFR_FALLBACK_LAYER: Omit<TileLayerConfig, 'label'> = {
+  url: 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
+  attribution:
+    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors · <a href="https://www.openstreetmap.fr" target="_blank" rel="noreferrer">OSM France</a>',
+  subdomains: 'abc',
+  maxZoom: 20,
+};
+
+const TILE_ERROR_THRESHOLD = 3;
+
+function buildTileLayer(cfg: Omit<TileLayerConfig, 'label'>): L.TileLayer {
+  const options: L.TileLayerOptions = {
+    attribution: cfg.attribution,
+    maxZoom: cfg.maxZoom,
+  };
+  if (cfg.subdomains) {
+    options.subdomains = cfg.subdomains;
+  }
+  return L.tileLayer(cfg.url, options);
+}
 
 function lerpColor(a: [number, number, number], b: [number, number, number], t: number): string {
   const clamped = Math.max(0, Math.min(1, t));
@@ -95,7 +126,7 @@ export function RouteMap({
     [ride.points, hasPowerMeter],
   );
   const [colorMode, setColorMode] = useState<ColorMode>('elevation');
-  const [tileStyle, setTileStyle] = useState<TileStyle>('voyager');
+  const [tileStyle, setTileStyle] = useState<TileStyle>('osm');
   const activeMode: ColorMode = !hasPowerMeter || (colorMode === 'power' && !hasPower) ? 'elevation' : colorMode;
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
@@ -247,22 +278,83 @@ export function RouteMap({
     };
   }, [hasGps]);
 
-  // Swap open-source tile layer when toggled
+  // Swap open-source tile layer when toggled, with automatic 2-step fallback on repeated tile errors
   useEffect(() => {
     const map = mapRef.current;
     if (!hasGps || !map) return;
 
-    if (tileLayerRef.current) {
+    if (tileLayerRef.current && map.hasLayer(tileLayerRef.current)) {
       map.removeLayer(tileLayerRef.current);
       tileLayerRef.current = null;
     }
 
-    const cfg = TILE_LAYERS[tileStyle];
-    tileLayerRef.current = L.tileLayer(cfg.url, {
-      attribution: cfg.attribution,
-      subdomains: cfg.subdomains,
-      maxZoom: cfg.maxZoom,
-    }).addTo(map);
+    const fallbackChain: Array<Omit<TileLayerConfig, 'label'>> = [
+      OSMFR_FALLBACK_LAYER,
+      ...(tileStyle !== 'osm' ? [TILE_LAYERS.osm] : [TILE_LAYERS.topo]),
+    ];
+
+    let cancelled = false;
+    let activeLayer: L.TileLayer | null = null;
+    let detachActiveListeners: (() => void) | null = null;
+
+    const mountLayer = (layerCfg: Omit<TileLayerConfig, 'label'>, fallbackIdx: number) => {
+      if (cancelled || mapRef.current !== map) return;
+
+      detachActiveListeners?.();
+      detachActiveListeners = null;
+
+      if (activeLayer && map.hasLayer(activeLayer)) {
+        map.removeLayer(activeLayer);
+      }
+
+      const layer = buildTileLayer(layerCfg).addTo(map);
+      activeLayer = layer;
+      tileLayerRef.current = layer;
+
+      const currentZoom = map.getZoom();
+      if (typeof currentZoom === 'number' && Number.isFinite(currentZoom) && currentZoom > layerCfg.maxZoom) {
+        map.setZoom(layerCfg.maxZoom, { animate: false });
+      }
+
+      if (fallbackIdx >= fallbackChain.length) {
+        return;
+      }
+
+      let consecutiveErrors = 0;
+      let transitioned = false;
+
+      const handleTileLoad = () => {
+        consecutiveErrors = 0;
+      };
+
+      const handleTileError = () => {
+        if (cancelled || transitioned || mapRef.current !== map) return;
+        consecutiveErrors += 1;
+        if (consecutiveErrors >= TILE_ERROR_THRESHOLD) {
+          transitioned = true;
+          mountLayer(fallbackChain[fallbackIdx], fallbackIdx + 1);
+        }
+      };
+
+      layer.on('tileload', handleTileLoad);
+      layer.on('tileerror', handleTileError);
+      detachActiveListeners = () => {
+        layer.off('tileload', handleTileLoad);
+        layer.off('tileerror', handleTileError);
+      };
+    };
+
+    mountLayer(TILE_LAYERS[tileStyle], 0);
+
+    return () => {
+      cancelled = true;
+      detachActiveListeners?.();
+      detachActiveListeners = null;
+      if (mapRef.current === map && tileLayerRef.current && map.hasLayer(tileLayerRef.current)) {
+        map.removeLayer(tileLayerRef.current);
+        tileLayerRef.current = null;
+      }
+    };
   }, [hasGps, tileStyle]);
 
   // Render route casing, colored segments, and start/finish markers
@@ -464,17 +556,19 @@ export function RouteMap({
         <div
           ref={mapContainerRef}
           className="route-map-leaflet"
+          data-tile-style={tileStyle}
           role="region"
           aria-label={`Mapa interactivo del recorrido GPS de ${ride.name}`}
         />
 
         <div className="route-map-controls">
           <div className="route-map-tile-switch" role="group" aria-label="Estilo de mapa base">
-            {(['voyager', 'topo'] as TileStyle[]).map((styleKey) => (
+            {TILE_STYLE_ORDER.map((styleKey) => (
               <button
                 key={styleKey}
                 type="button"
                 className={`route-tile-btn ${tileStyle === styleKey ? 'is-active' : ''}`}
+                aria-pressed={tileStyle === styleKey}
                 onClick={() => setTileStyle(styleKey)}
               >
                 {TILE_LAYERS[styleKey].label}
