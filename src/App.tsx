@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Mountain, RotateCcw, Upload } from 'lucide-react';
+import { AlertCircle, Mountain, RotateCcw, Upload, X } from 'lucide-react';
 import { createSampleRides } from './data/sampleRides';
 import { computeRideSummary } from './lib/analytics';
 import { parseFitFile } from './lib/parseFit';
 import { parseGpxFile } from './lib/parseGpx';
-import { computeRideInsights, DetectedClimb } from './lib/rideInsights';
+import { computeRideInsights, DetectedClimb, formatEs } from './lib/rideInsights';
+import { loadStravaConfig } from './lib/strava';
 import {
   DEFAULT_ATHLETE_SETTINGS,
   getDeviceSplits,
@@ -16,7 +17,7 @@ import {
 import { AthleteSettings, Ride } from './types/ride';
 import { AthleteSettingsModal } from './components/AthleteSettingsModal';
 import { ClimbHighlights } from './components/ClimbHighlights';
-import { AppView, Header } from './components/Header';
+import { AppView, Header, ThemeMode } from './components/Header';
 import { RideDynamicsPanel } from './components/RideDynamicsPanel';
 import { RideHero } from './components/RideHero';
 import { RideSidebar } from './components/RideSidebar';
@@ -29,7 +30,17 @@ import { WorkoutBuilderView } from './components/WorkoutBuilderView';
 import { ZonesPanel } from './components/ZonesPanel';
 import './App.css';
 
+const SOURCE_FOOTER_LABELS: Record<Ride['source'], string> = {
+  fit: 'Archivo .FIT',
+  gpx: 'Archivo .GPX',
+  strava: 'Importado desde Strava',
+  sample: 'Salida de muestra',
+};
+
 export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() =>
+    document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
+  );
   const [settings, setSettings] = useState<AthleteSettings>(() => {
     try {
       return loadSettings();
@@ -46,14 +57,48 @@ export function App() {
 
   const [isUploading, setIsUploading] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [isGlobalDragging, setIsGlobalDragging] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [stravaModalOpen, setStravaModalOpen] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return Boolean(params.get('code'));
   });
+  const [stravaConnected, setStravaConnected] = useState(() =>
+    Boolean(loadStravaConfig()?.accessToken),
+  );
 
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  const globalDragCounterRef = useRef(0);
+
+  // Sync theme to document root & localStorage
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      localStorage.setItem('etapa_theme', theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  // Refresh Strava connection badge when modal closes
+  useEffect(() => {
+    if (!stravaModalOpen) {
+      setStravaConnected(Boolean(loadStravaConfig()?.accessToken));
+    }
+  }, [stravaModalOpen]);
+
+  // Global Cmd/Ctrl+K shortcut to toggle rides drawer
+  useEffect(() => {
+    const handleKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setDrawerOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, []);
 
   // Initial load from IndexedDB (or seed sample rides if empty)
   useEffect(() => {
@@ -91,15 +136,22 @@ export function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const selectedRide = useMemo(
-    () => rides.find((r) => r.id === selectedRideId) ?? rides[0] ?? null,
-    [rides, selectedRideId],
-  );
+  const selectedRideIndex = useMemo(() => {
+    if (rides.length === 0) return -1;
+    const idx = rides.findIndex((r) => r.id === selectedRideId);
+    return idx >= 0 ? idx : 0;
+  }, [rides, selectedRideId]);
+
+  const selectedRide = selectedRideIndex >= 0 ? rides[selectedRideIndex] : null;
 
   const rideInsights = useMemo(
     () => (selectedRide ? computeRideInsights(selectedRide, settings) : null),
     [selectedRide, settings],
   );
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  }, []);
 
   const handleSelectRide = useCallback((id: string) => {
     setSelectedRideId(id);
@@ -107,6 +159,16 @@ export function App() {
     setHoveredClimb(null);
     setActiveView('ride');
   }, []);
+
+  const handlePrevRide = useCallback(() => {
+    if (selectedRideIndex < 0 || selectedRideIndex >= rides.length - 1) return;
+    handleSelectRide(rides[selectedRideIndex + 1].id);
+  }, [selectedRideIndex, rides, handleSelectRide]);
+
+  const handleNextRide = useCallback(() => {
+    if (selectedRideIndex <= 0) return;
+    handleSelectRide(rides[selectedRideIndex - 1].id);
+  }, [selectedRideIndex, rides, handleSelectRide]);
 
   const handleDeleteRide = useCallback(
     (id: string) => {
@@ -170,11 +232,11 @@ export function App() {
         setHoveredIndex(null);
         setHoveredClimb(null);
         setActiveView('ride');
+        setDrawerOpen(false);
       }
 
       if (errors.length > 0) {
         setUploadErrors(errors);
-        setSidebarCollapsed(false);
       }
       setIsUploading(false);
     },
@@ -196,6 +258,7 @@ export function App() {
     setHoveredIndex(null);
     setHoveredClimb(null);
     setActiveView('ride');
+    setStravaConnected(true);
   }, []);
 
   const handleSaveSettings = useCallback((nextSettings: AthleteSettings) => {
@@ -218,16 +281,17 @@ export function App() {
     setSelectedRideId(samples[0]?.id ?? null);
     setHoveredIndex(null);
     setHoveredClimb(null);
+    setActiveView('ride');
+    setDrawerOpen(false);
     void saveRides(samples);
   }, [settings]);
 
   const existingIds = useMemo(() => rides.map((r) => r.id), [rides]);
 
-  const hasSplitsPanelContent = useMemo(() => {
+  const hasDeviceSplits = useMemo(() => {
     if (!selectedRide) return false;
-    if (settings.hasPowerMeter) return true;
     return getDeviceSplits(selectedRide.splits).length > 0;
-  }, [selectedRide, settings.hasPowerMeter]);
+  }, [selectedRide]);
 
   const highlightedTelemetryRange = useMemo(() => {
     if (hoveredClimb) {
@@ -241,126 +305,257 @@ export function App() {
     return null;
   }, [hoveredClimb]);
 
+  const handleGlobalDragEnter = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    globalDragCounterRef.current += 1;
+    if (!isGlobalDragging) setIsGlobalDragging(true);
+  };
+
+  const handleGlobalDragOver = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+  };
+
+  const handleGlobalDragLeave = (e: React.DragEvent<HTMLDivElement>) => {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    globalDragCounterRef.current = Math.max(0, globalDragCounterRef.current - 1);
+    if (globalDragCounterRef.current === 0) {
+      setIsGlobalDragging(false);
+    }
+  };
+
+  const handleGlobalDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    globalDragCounterRef.current = 0;
+    setIsGlobalDragging(false);
+    if (e.defaultPrevented) return;
+    if (!e.dataTransfer.files || e.dataTransfer.files.length === 0) return;
+    e.preventDefault();
+    if (!isUploading) {
+      void handleFilesSelected(e.dataTransfer.files);
+    }
+  };
+
+  const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      void handleFilesSelected(e.target.files);
+      e.target.value = '';
+    }
+  };
+
   return (
-    <div className="etapa-shell">
+    <div
+      className="etapa-shell"
+      onDragEnter={handleGlobalDragEnter}
+      onDragOver={handleGlobalDragOver}
+      onDragLeave={handleGlobalDragLeave}
+      onDrop={handleGlobalDrop}
+    >
+      <input
+        ref={uploadInputRef}
+        type="file"
+        accept=".fit,.gpx"
+        multiple
+        className="etapa-file-input"
+        onChange={handleFileInputChange}
+      />
+
       <Header
         activeView={activeView}
         onChangeView={setActiveView}
         settings={settings}
+        theme={theme}
+        onToggleTheme={handleToggleTheme}
+        stravaConnected={stravaConnected}
         onOpenSettings={() => setSettingsModalOpen(true)}
         onTriggerUpload={() => uploadInputRef.current?.click()}
         onOpenStrava={() => setStravaModalOpen(true)}
       />
 
-      <div
-        className={`etapa-layout ${
-          activeView === 'workouts' || activeView === 'season'
-            ? 'etapa-layout--full'
-            : sidebarCollapsed
-              ? 'is-sidebar-collapsed'
-              : ''
-        }`}
-      >
-        {activeView === 'ride' && (
-          <RideSidebar
-            rides={rides}
-            selectedRideId={selectedRide?.id ?? null}
-            onSelectRide={handleSelectRide}
-            onDeleteRide={handleDeleteRide}
-            uploadInputRef={uploadInputRef}
-            isUploading={isUploading}
-            uploadErrors={uploadErrors}
-            onDismissUploadErrors={() => setUploadErrors([])}
-            onFilesSelected={handleFilesSelected}
-            isCollapsed={sidebarCollapsed}
-            onToggleCollapse={() => setSidebarCollapsed((prev) => !prev)}
-          />
-        )}
-
-        <main className="etapa-main">
-          {activeView === 'workouts' ? (
-            <WorkoutBuilderView settings={settings} />
-          ) : activeView === 'season' ? (
-            <SeasonView rides={rides} settings={settings} onOpenRide={handleSelectRide} />
-          ) : isInitializing ? (
-            <div className="etapa-empty-stage panel">
-              <p>Cargando salidas...</p>
+      {uploadErrors.length > 0 && (
+        <div className="etapa-upload-banner">
+          <div className="wrap etapa-upload-banner-inner" role="alert">
+            <AlertCircle size={15} className="etapa-upload-banner-icon" aria-hidden="true" />
+            <div className="etapa-upload-banner-msg">
+              {uploadErrors.map((err, idx) => (
+                <p key={idx}>{err}</p>
+              ))}
             </div>
-          ) : !selectedRide || !rideInsights ? (
-            <div className="etapa-empty-stage panel">
-              <div className="etapa-empty-icon" aria-hidden="true">
-                <Mountain size={24} />
-              </div>
-              <h2>No hay ninguna salida seleccionada</h2>
-              <p>
-                Sube un archivo .FIT o .GPX desde el panel lateral, importa tus actividades
-                desde Strava o restaura las salidas de ejemplo.
-              </p>
-              <div className="etapa-empty-actions">
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={() => uploadInputRef.current?.click()}
-                >
-                  <Upload size={14} aria-hidden="true" />
-                  <span>Subir .FIT / .GPX</span>
-                </button>
-                <button type="button" className="btn" onClick={handleRestoreSamples}>
-                  <RotateCcw size={14} aria-hidden="true" />
-                  <span>Restaurar ejemplos</span>
-                </button>
-              </div>
-            </div>
-          ) : (
-            <>
-              <RideHero
-                ride={selectedRide}
-                settings={settings}
-                insights={rideInsights}
-              />
+            <button
+              type="button"
+              className="etapa-upload-banner-close"
+              onClick={() => setUploadErrors([])}
+              aria-label="Cerrar aviso"
+            >
+              <X size={15} />
+            </button>
+          </div>
+        </div>
+      )}
 
-              <div className="etapa-hero-grid">
+      <main className="wrap etapa-main">
+        {activeView === 'workouts' ? (
+          <WorkoutBuilderView settings={settings} />
+        ) : activeView === 'season' ? (
+          <SeasonView rides={rides} settings={settings} onOpenRide={handleSelectRide} />
+        ) : isInitializing ? (
+          <div className="etapa-empty-stage">
+            <p>Cargando salidas...</p>
+          </div>
+        ) : !selectedRide || !rideInsights ? (
+          <div className="etapa-empty-stage" data-r="0" style={{ '--i': 0 } as React.CSSProperties}>
+            <div className="etapa-empty-icon" aria-hidden="true">
+              <Mountain size={24} strokeWidth={1.75} />
+            </div>
+            <h2>No hay ninguna salida seleccionada</h2>
+            <p>
+              Importa un archivo .FIT o .GPX, arrástralo directamente sobre la ventana, conecta
+              tu cuenta de Strava o restaura las salidas de ejemplo.
+            </p>
+            <div className="etapa-empty-actions">
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => uploadInputRef.current?.click()}
+              >
+                <Upload size={14} aria-hidden="true" />
+                <span>Importar .FIT / .GPX</span>
+              </button>
+              <button type="button" className="btn" onClick={handleRestoreSamples}>
+                <RotateCcw size={14} aria-hidden="true" />
+                <span>Restaurar ejemplos</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div key={selectedRide.id} className="etapa-ride-stage">
+            <RideHero
+              ride={selectedRide}
+              settings={settings}
+              insights={rideInsights}
+              ridesCount={rides.length}
+              hasPrevRide={selectedRideIndex >= 0 && selectedRideIndex < rides.length - 1}
+              hasNextRide={selectedRideIndex > 0}
+              onPrevRide={handlePrevRide}
+              onNextRide={handleNextRide}
+              onOpenDrawer={() => setDrawerOpen(true)}
+            />
+
+            <div className="etapa-grid">
+              <div className="s-map" data-r="" style={{ '--i': 2 } as React.CSSProperties}>
                 <RouteMap
                   ride={selectedRide}
                   hoveredIndex={hoveredIndex}
                   onHoverIndex={setHoveredIndex}
                   ftpWatts={settings.ftpWatts}
                   hasPowerMeter={settings.hasPowerMeter}
+                  theme={theme}
+                  highlightedClimb={hoveredClimb}
                 />
+              </div>
+
+              <div className="s-tl" data-r="" style={{ '--i': 3 } as React.CSSProperties}>
                 <TelemetryChart
                   ride={selectedRide}
                   hoveredIndex={hoveredIndex}
                   onHoverIndex={setHoveredIndex}
                   hasPowerMeter={settings.hasPowerMeter}
+                  ftpWatts={settings.ftpWatts}
                   highlightedRange={highlightedTelemetryRange}
                 />
               </div>
 
-              <ClimbHighlights
-                ride={selectedRide}
-                climbs={rideInsights.climbs}
-                hasElevationData={rideInsights.terrain.hasElevationData}
-                hasPowerMeter={settings.hasPowerMeter}
-                activeClimbId={hoveredClimb?.id ?? null}
-                hoveredIndex={hoveredIndex}
-                onHoverClimb={setHoveredClimb}
-                onHoverIndex={setHoveredIndex}
-              />
+              {rideInsights.terrain.hasElevationData && (
+                <div className="s-climbs" data-r="" style={{ '--i': 4 } as React.CSSProperties}>
+                  <ClimbHighlights
+                    ride={selectedRide}
+                    climbs={rideInsights.climbs}
+                    hasElevationData={rideInsights.terrain.hasElevationData}
+                    hasPowerMeter={settings.hasPowerMeter}
+                    activeClimbId={hoveredClimb?.id ?? null}
+                    hoveredIndex={hoveredIndex}
+                    onHoverClimb={setHoveredClimb}
+                    onHoverIndex={setHoveredIndex}
+                  />
+                </div>
+              )}
 
-              <RideDynamicsPanel
-                ride={selectedRide}
-                insights={rideInsights}
-                hasPowerMeter={settings.hasPowerMeter}
-              />
-
-              <div className={`etapa-detail-grid ${hasSplitsPanelContent ? '' : 'is-single'}`}>
+              <div
+                className={rideInsights.terrain.hasElevationData ? 's-zones' : 's-zones-wide'}
+                data-r=""
+                style={{ '--i': 5 } as React.CSSProperties}
+              >
                 <ZonesPanel ride={selectedRide} settings={settings} />
-                {hasSplitsPanelContent && <SplitsPanel ride={selectedRide} settings={settings} />}
               </div>
-            </>
-          )}
-        </main>
-      </div>
+
+              {hasDeviceSplits ? (
+                <>
+                  <div className="s-splits" data-r="" style={{ '--i': 6 } as React.CSSProperties}>
+                    <SplitsPanel ride={selectedRide} settings={settings} />
+                  </div>
+                  <div className="s-side" data-r="" style={{ '--i': 7 } as React.CSSProperties}>
+                    <RideDynamicsPanel
+                      ride={selectedRide}
+                      settings={settings}
+                      insights={rideInsights}
+                      hasPowerMeter={settings.hasPowerMeter}
+                    />
+                  </div>
+                </>
+              ) : (
+                <div className="s-side-wide" data-r="" style={{ '--i': 6 } as React.CSSProperties}>
+                  <RideDynamicsPanel
+                    ride={selectedRide}
+                    settings={settings}
+                    insights={rideInsights}
+                    hasPowerMeter={settings.hasPowerMeter}
+                    isWide
+                  />
+                </div>
+              )}
+            </div>
+
+            <footer className="etapa-footer tabular-nums">
+              <span>
+                {selectedRide.fileName ? `Archivo ${selectedRide.fileName}` : selectedRide.name},{' '}
+                {SOURCE_FOOTER_LABELS[selectedRide.source]},{' '}
+                {formatEs(selectedRide.points.length)} muestras de telemetría.
+              </span>
+              <span>
+                {settings.hasPowerMeter
+                  ? `FTP ${settings.ftpWatts} W · ${settings.weightKg} kg · FC máx. ${settings.maxHrBpm} ppm`
+                  : `FC máx. ${settings.maxHrBpm} ppm · Reposo ${settings.restingHrBpm} ppm · ${settings.weightKg} kg`}
+              </span>
+            </footer>
+          </div>
+        )}
+      </main>
+
+      {isGlobalDragging && (
+        <div className="etapa-drop-curtain" aria-hidden="true">
+          <div className="etapa-drop-box">
+            <Upload size={22} strokeWidth={1.75} />
+            <strong>Suelta archivos .FIT o .GPX</strong>
+            <span>Se procesarán localmente en tu navegador</span>
+          </div>
+        </div>
+      )}
+
+      <RideSidebar
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        rides={rides}
+        selectedRideId={selectedRide?.id ?? null}
+        onSelectRide={handleSelectRide}
+        onDeleteRide={handleDeleteRide}
+        onRestoreSamples={handleRestoreSamples}
+        onTriggerUpload={() => uploadInputRef.current?.click()}
+        isUploading={isUploading}
+        uploadErrors={uploadErrors}
+        onDismissUploadErrors={() => setUploadErrors([])}
+        onFilesSelected={handleFilesSelected}
+      />
 
       <AthleteSettingsModal
         open={settingsModalOpen}

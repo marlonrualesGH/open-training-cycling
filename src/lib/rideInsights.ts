@@ -133,13 +133,32 @@ function getDt(points: TrackPoint[], index: number): number {
 }
 
 /**
- * Returns the standardized semantic color for a road gradient percentage.
+ * Returns the standardized Swiss thermal token color for a road gradient percentage.
  */
 export function getGradeColor(gradePct: number): string {
-  if (gradePct < 4) return '#2D7D5F';
-  if (gradePct < 7) return '#D48A18';
-  if (gradePct < 10) return '#DC5A22';
-  return '#B8292F';
+  if (gradePct < 3) return 'var(--g1)';
+  if (gradePct < 6) return 'var(--g2)';
+  if (gradePct < 9) return 'var(--g3)';
+  if (gradePct < 12) return 'var(--g4)';
+  return 'var(--g5)';
+}
+
+/**
+ * Formats numbers in crisp Spanish locale (comma decimal, dot thousand grouping).
+ */
+export function formatEs(value: number, decimals = 0): string {
+  if (!Number.isFinite(value)) return '—';
+  const sign = value < 0 ? '-' : '';
+  const abs = Math.abs(value);
+  if (decimals > 0) {
+    const fixed = abs.toFixed(decimals);
+    const [intPart, decPart] = fixed.split('.');
+    const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${sign}${grouped},${decPart}`;
+  }
+  const rounded = Math.round(abs);
+  const grouped = String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return rounded === 0 ? '0' : `${sign}${grouped}`;
 }
 
 /**

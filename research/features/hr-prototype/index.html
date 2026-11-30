@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etapa · Prototipo FC sin potenciómetro</title>
+<style>
+  :root {
+    --bg: #f6f5f2; --panel: #ffffff; --ink: #1d232b; --muted: #5a646e; --line: #dcdfe3;
+    --cobalt: #1b5e9e; --pine: #2d7d5f; --ochre: #c97a16; --crimson: #c83e3b; --grey: #8a939c;
+    --band: rgba(45,125,95,.18);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14181d; --panel: #1d232b; --ink: #e8ecf0; --muted: #9aa5b0; --line: #2e3742;
+      --cobalt: #6fa8e0; --pine: #5fbf98; --ochre: #e5a24a; --crimson: #e8736f; --grey: #7d8791;
+      --band: rgba(95,191,152,.22);
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14181d; --panel: #1d232b; --ink: #e8ecf0; --muted: #9aa5b0; --line: #2e3742;
+    --cobalt: #6fa8e0; --pine: #5fbf98; --ochre: #e5a24a; --crimson: #e8736f; --grey: #7d8791;
+    --band: rgba(95,191,152,.22);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 28px 16px 8px; max-width: 980px; margin: auto; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  h2 { font-size: 19px; margin: 0 0 6px; }
+  h3 { font-size: 15px; margin: 14px 0 6px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  p { margin: 6px 0; }
+  .muted { color: var(--muted); }
+  main { max-width: 980px; margin: auto; padding: 0 16px 48px; }
+  .notice { background: var(--panel); border: 1px dashed var(--line); border-radius: 10px; padding: 12px 14px; color: var(--muted); font-size: 14px; }
+  section.card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; margin: 16px 0; }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); margin-right: 6px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+  .kpi { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .kpi b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .kpi span { font-size: 12px; color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+  .chip { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+  .legend { font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0; }
+  .svgwrap { width: 100%; overflow: hidden; }
+  svg text { fill: var(--muted); font-size: 11px; }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 720px) { .grid.two { grid-template-columns: 1fr 1fr; } }
+  input[type=number] { width: 90px; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+  label { font-size: 14px; color: var(--muted); margin-right: 14px; }
+  .pill-g { color: var(--pine); font-weight: 600; } .pill-r { color: var(--crimson); font-weight: 600; } .pill-o { color: var(--ochre); font-weight: 600; }
+  .formula { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: var(--bg); border-radius: 8px; padding: 8px 10px; overflow-x: auto; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Etapa · Prototipo de funciones con frecuencia cardíaca</h1>
+  <p class="muted">Revisión de diseño y cálculos. Sin potenciómetro: todo se basa en FC, velocidad y GPS.</p>
+  <div class="notice">
+    <strong>Datos sintéticos de demostración.</strong> Se generan 400 días de salidas con una semana tipo (martes y viernes intervalos, miércoles y domingo rodajes, sábado salida larga). La forma aumenta un 10 % durante el periodo, para que las tendencias sean visibles. Ajustes fijos: LTHR 165 bpm, FC máx. 186, FC reposo 50. Ninguna cifra corresponde a una persona real.
+  </div>
+</header>
+<main id="app"></main>
+
+<script>
+/* ============================================================
+   1. Ajustes y generador de datos sintéticos (reproducible)
+   ============================================================ */
+const LTHR = 165, MAXHR = 186, REST = 50;
+const HRR_L = (LTHR - REST) / (MAXHR - REST);
+const DT = 5;                       // segundos por muestra
+const DAYS = 400;
+const TODAY = new Date(2026, 10, 30);
+const CURRENT_YEAR = 2026;
+
+let seed = 20260101;
+function rand() {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+function gauss() {
+  let u = 0, v = 0;
+  while (!u) u = rand();
+  while (!v) v = rand();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function dayDate(i) {
+  const d = new Date(TODAY);
+  d.setDate(d.getDate() - (DAYS - 1 - i));
+  return d;
+}
+function fmtDate(d) { return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric' }); }
+function fmtMmSs(sec) {
+  if (!isFinite(sec)) return '—';
+  const m = Math.floor(sec / 60), s = Math.round(sec % 60);
+  return m + ':' + String(s).padStart(2, '0');
+}
+
+/* Segmentos planificados: fracción de LTHR y banda objetivo (lo, hi) */
+function planFor(type) {
+  const S = (a, b, f, lo, hi) => ({ a, b, f, lo, hi });
+  if (type === 'intervalos') {
+    const segs = [S(0, 600, 0.70, 0.65, 0.75)];
+    let t = 600;
+    for (let k = 0; k < 4; k++) {
+      segs.push(S(t, t + 360, 0.93, 0.90, 0.96)); t += 360;
+      if (k < 3) { segs.push(S(t, t + 240, 0.70, 0.65, 0.75)); t += 240; }
+    }
+    segs.push(S(t, t + 300, 0.65, 0.60, 0.72));
+    return { segs, dur: t + 300, name: '4 × 6 min al 93 % LTHR' };
+  }
+  if (type === 'test20') return { segs: [S(0, 900, 0.70, 0.65, 0.75), S(900, 2100, 1.05, 0.98, 1.10), S(2100, 2700, 0.60, 0.55, 0.68)], dur: 2700, name: 'Test de 20 min al umbral' };
+  if (type === 'rodaje') return { segs: [S(0, 4500, 0.82, 0.78, 0.86)], dur: 4500, name: 'Rodaje Z2 75 min' };
+  return { segs: [S(0, 1800, 0.75, 0.70, 0.80), S(1800, 9000, 0.82, 0.78, 0.86)], dur: 9000, name: 'Salida larga 2 h 30' };
+}
+function segAt(segs, t) {
+  for (const s of segs) if (t >= s.a && t < s.b) return s;
+  return segs[segs.length - 1];
+}
+
+/* Simula una salida. noise=false => versión planificada ideal */
+function simulateRide(i, type, noise) {
+  const F = 1 + 0.10 * (i / DAYS);
+  const plan = planFor(type);
+  const offset = noise ? (rand() - 0.5) * 0.02 : 0;
+  let hr = REST + 40;
+  const n = Math.floor(plan.dur / DT);
+  const hrA = new Float32Array(n), vA = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    const t = k * DT;
+    const seg = segAt(plan.segs, t);
+    const frac = seg.f + offset + (noise ? gauss() * 0.012 : 0);
+    const target = LTHR * frac;
+    hr += (target - hr) * DT / 40 + (noise ? gauss() * 0.8 : 0);   // respuesta con retraso ~40 s
+    const f2 = Math.max(0.5, Math.min(1.0, frac));
+    const v = F * (3.0 + 7.0 * f2) * (noise ? 1 + gauss() * 0.03 : 1);
+    hrA[k] = hr; vA[k] = v;
+  }
+  return { i, type, hr: hrA, v: vA, dur: plan.dur };
+}
+
+/* Métricas por salida: FC media, km, hrTSS (Banister, como en Etapa), distancia acumulada */
+function enrich(r) {
+  const n = r.hr.length;
+  let hs = 0, vs = 0, trimp = 0;
+  const cum = new Float32Array(n);
+  let d = 0;
+  for (let k = 0; k < n; k++) {
+    hs += r.hr[k]; vs += r.v[k];
+    d += r.v[k] * DT; cum[k] = d;
+    const x = Math.max(0, (r.hr[k] - REST) / (MAXHR - REST));
+    trimp += (DT / 60) * x * 0.64 * Math.exp(1.92 * x);
+  }
+  const thr1h = 60 * HRR_L * 0.64 * Math.exp(1.92 * HRR_L);
+  r.avgHR = hs / n; r.avgV = vs / n; r.km = d / 1000; r.cum = cum;
+  r.tss = trimp / thr1h * 100;
+  return r;
+}
+
+/* Semana tipo: 0 = domingo ... 6 = sábado */
+const WEEK = { 0: 'rodaje', 1: null, 2: 'intervalos', 3: 'rodaje', 4: null, 5: 'intervalos', 6: 'largo' };
+const planMap = new Array(DAYS).fill(null);
+const rides = [];
+for (let i = 0; i < DAYS; i++) {
+  const wd = dayDate(i).getDay();
+  const plan = WEEK[wd];
+  planMap[i] = plan;
+  if (plan && rand() < 0.88) rides.push(enrich(simulateRide(i, plan, true)));
+  else if (!plan && rand() < 0.08) rides.push(enrich(simulateRide(i, 'rodaje', true)));
+}
+// Test de 20 min al umbral hace 12 días: es el dato real para estimar el LTHR
+const TEST_DAY = DAYS - 12;
+for (let k = rides.length - 1; k >= 0; k--) if (rides[k].i === TEST_DAY) rides.splice(k, 1);
+planMap[TEST_DAY] = 'test20';
+rides.push(enrich(simulateRide(TEST_DAY, 'test20', true)));
+rides.sort((a, b) => a.i - b.i);
+const planSimCache = {};
+function planTss(type) {
+  if (!planSimCache[type]) {
+    const r = enrich(simulateRide(0, type, false));
+    planSimCache[type] = { tss: r.tss, dur: r.dur, r };
+  }
+  return planSimCache[type];
+}
+
+/* PMC diario con 42 y 7 días (igual que computeFitnessTrend de Etapa) */
+const dailyTss = new Float64Array(DAYS);
+rides.forEach(r => { dailyTss[r.i] += r.tss; });
+const ctlArr = new Float64Array(DAYS), atlArr = new Float64Array(DAYS);
+{
+  let ctl = 0, atl = 0;
+  for (let i = 0; i < DAYS; i++) {
+    ctl += (dailyTss[i] - ctl) / 42;
+    atl += (dailyTss[i] - atl) / 7;
+    ctlArr[i] = ctl; atlArr[i] = atl;
+  }
+}
+
+/* Ventana deslizante: mejor media de v (o de hr con filtro) de W muestras */
+function bestWindow(r, W, filt) {
+  const n = r.v.length;
+  if (n < W) return null;
+  let sv = 0, sh = 0;
+  for (let k = 0; k < W; k++) { sv += r.v[k]; sh += r.hr[k]; }
+  let best = null;
+  for (let s = 0; ; s++) {
+    const avgV = sv / W, avgH = sh / W;
+    if ((!filt || filt(avgH)) && (!best || avgV > best.avgV)) best = { avgV, avgH, start: s };
+    if (s + W >= n) break;
+    sv += r.v[s + W] - r.v[s]; sh += r.hr[s + W] - r.hr[s];
+  }
+  return best;
+}
+
+/* Mejor tiempo para una distancia (en segundos) usando la distancia acumulada */
+function bestTimeForKm(r, km) {
+  const D = km * 1000, cum = r.cum;
+  if (r.km * 1000 < D) return Infinity;
+  let best = Infinity, i = 0;
+  for (let j = 0; j < cum.length; j++) {
+    while (cum[j] - cum[i] >= D) { best = Math.min(best, (j - i) * DT); i++; }
+  }
+  return best;
+}
+
+/* Regresión y medias por periodo para las tendencias */
+function avgRange(points, from, to) {
+  const xs = points.filter(p => p.x >= from && p.x < to);
+  if (!xs.length) return NaN;
+  return xs.reduce((a, p) => a + p.y, 0) / xs.length;
+}
+
+/* ============================================================
+   2. Gráficos SVG sin dependencias
+   ============================================================ */
+function svgChart(o) {
+  const w = o.w || 640, h = o.h || 240, pad = 42;
+  const X = x => pad + (x - o.xmin) / ((o.xmax - o.xmin) || 1) * (w - pad - 12);
+  const Y = y => h - 28 - (y - o.ymin) / ((o.ymax - o.ymin) || 1) * (h - 28 - 10);
+  let s = `<svg viewBox="0 0 ${w} ${h}" width="100%" role="img" aria-label="${o.label || 'gráfico'}">`;
+  (o.bands || []).forEach(b => {
+    s += `<rect x="${X(b.x0)}" y="${Y(b.y1)}" width="${Math.max(1, X(b.x1) - X(b.x0))}" height="${Math.max(1, Y(b.y0) - Y(b.y1))}" fill="${b.color}" opacity="${b.opacity || 0.25}"/>`;
+  });
+  for (let k = 0; k <= 4; k++) {
+    const yv = o.ymin + (o.ymax - o.ymin) * k / 4;
+    s += `<line x1="${pad}" x2="${w - 12}" y1="${Y(yv)}" y2="${Y(yv)}" stroke="var(--line)"/>`;
+    s += `<text x="${pad - 6}" y="${Y(yv) + 4}" text-anchor="end">${(o.yFmt || (v => v.toFixed(0)))(yv)}</text>`;
+  }
+  for (let k = 0; k <= 4; k++) {
+    const xv = o.xmin + (o.xmax - o.xmin) * k / 4;
+    s += `<text x="${X(xv)}" y="${h - 8}" text-anchor="middle">${(o.xFmt || (v => v.toFixed(0)))(xv)}</text>`;
+  }
+  (o.series || []).forEach(sr => {
+    const step = Math.max(1, Math.ceil(sr.pts.length / 900));
+    if (sr.type === 'dot') {
+      sr.pts.forEach((p, idx) => { if (idx % step === 0) s += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${sr.r || 2.6}" fill="${sr.color}" opacity=".55"/>`; });
+    } else {
+      const d = sr.pts.filter((_, idx) => idx % step === 0).map(p => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(' ');
+      s += `<polyline points="${d}" fill="none" stroke="${sr.color}" stroke-width="${sr.width || 1.6}" ${sr.dash ? 'stroke-dasharray="6 4"' : ''}/>`;
+    }
+  });
+  s += '</svg>';
+  return s;
+}
+function yRange(arrs, pad = 0.08) {
+  const ys = arrs.flat().map(p => p.y).filter(isFinite);
+  const lo = Math.min(...ys), hi = Math.max(...ys), m = (hi - lo) * pad || 1;
+  return { ymin: lo - m, ymax: hi + m };
+}
+function linearFit(pts) {
+  const n = pts.length;
+  if (n < 2) return null;
+  const mx = pts.reduce((a, p) => a + p.x, 0) / n, my = pts.reduce((a, p) => a + p.y, 0) / n;
+  let num = 0, den = 0;
+  pts.forEach(p => { num += (p.x - mx) * (p.y - my); den += (p.x - mx) ** 2; });
+  const m = num / (den || 1);
+  return { m, b: my - m * mx };
+}
+
+/* ============================================================
+   3. Funciones
+   ============================================================ */
+const app = document.getElementById('app');
+const esc = s => String(s);
+
+/* ---- F1. Overlay de intervalos sobre FC ---- */
+function sectionOverlay() {
+  const r = [...rides].reverse().find(x => x.type === 'intervalos');
+  if (!r) return '<p>Sin datos.</p>';
+  const plan = planFor('intervalos');
+  const LAG = 8; // 40 s
+  let inBand = 0, total = 0;
+  for (let k = LAG; k < r.hr.length; k++) {
+    const seg = segAt(plan.segs, k * DT);
+    if (seg.f < 0.8) continue; // sólo bloques de trabajo
+    total++;
+    const h = r.hr[k - LAG];
+    if (h >= seg.lo * LTHR && h <= seg.hi * LTHR) inBand++;
+  }
+  const pct = total ? inBand / total * 100 : 0;
+  const bands = plan.segs.map(s => ({
+    x0: s.a / 60, x1: s.b / 60, y0: s.lo * LTHR, y1: s.hi * LTHR,
+    color: s.f >= 0.8 ? 'var(--pine)' : 'var(--grey)', opacity: s.f >= 0.8 ? 0.22 : 0.12
+  }));
+  const pts = Array.from(r.hr, (h, k) => ({ x: k * DT / 60, y: h }));
+  const chart = svgChart({
+    xmin: 0, xmax: r.dur / 60, ymin: 80, ymax: 180, bands,
+    series: [{ pts, color: 'var(--cobalt)', width: 1.6 }],
+    xFmt: v => v.toFixed(0) + ' min', yFmt: v => v.toFixed(0),
+    label: 'FC frente a bandas objetivo'
+  });
+  return `
+  <section class="card" id="f1">
+    <span class="tag">Prioridad 1 · S–M</span>
+    <h2>Overlay de intervalos sobre la FC</h2>
+    <p>Dibuja las bandas objetivo del entrenamiento planificado sobre la curva de FC real. La FC se desplaza 40 s para compensar el retraso fisiológico.</p>
+    <p class="muted">Entrenamiento: <strong>${plan.name}</strong> · Salida del ${fmtDate(dayDate(r.i))}</p>
+    <div class="kpis">
+      <div class="kpi"><b>${pct.toFixed(0)} %</b><span>tiempo en banda durante los bloques duros</span></div>
+      <div class="kpi"><b>${(r.avgHR).toFixed(0)} bpm</b><span>FC media de la salida</span></div>
+      <div class="kpi"><b>${r.tss.toFixed(0)}</b><span>hrTSS estimado</span></div>
+    </div>
+    <div class="legend">
+      <span><i class="chip" style="background:var(--pine)"></i>Bloques duros (93 %)</span>
+      <span><i class="chip" style="background:var(--grey)"></i>Recuperación</span>
+      <span><i class="chip" style="background:var(--cobalt)"></i>FC real</span>
+    </div>
+    <div class="svgwrap">${chart}</div>
+    <h3>Cómo se calcula</h3>
+    <div class="formula">en_banda(k) = lo·LTHR ≤ FC[k − 8] ≤ hi·LTHR   (solo bloques con f ≥ 0,80)</div>
+  </section>`;
+}
+
+/* ---- F2. Récords por distancia y ritmo sostenido a FC alta ---- */
+function sectionRecords() {
+  const KMS = [5, 10, 20, 40];
+  const rows = KMS.map(km => {
+    let all = { t: Infinity }, yr = { t: Infinity };
+    rides.forEach(r => {
+      const t = bestTimeForKm(r, km);
+      if (!isFinite(t)) return;
+      if (t < all.t) all = { t, r };
+      if (dayDate(r.i).getFullYear() === CURRENT_YEAR && t < yr.t) yr = { t, r };
+    });
+    return { km, all, yr };
+  });
+  // Ritmo sostenido de 20 min con FC ≥ 85 % LTHR
+  let sus = { v: 0 }, susYr = { v: 0 };
+  rides.forEach(r => {
+    const b = bestWindow(r, 240, h => h >= 0.85 * LTHR);
+    if (!b) return;
+    const kmh = b.avgV * 3.6;
+    if (kmh > sus.v) sus = { v: kmh, r };
+    if (dayDate(r.i).getFullYear() === CURRENT_YEAR && kmh > susYr.v) susYr = { v: kmh, r };
+  });
+  const cell = (val, r) => r ? `${val}<div class="muted" style="font-size:12px">${fmtDate(dayDate(r.i))}</div>` : '—';
+  const body = rows.map(x => `
+    <tr>
+      <td>${x.km} km</td>
+      <td>${cell(isFinite(x.yr.t) ? '● ' + fmtMmSs(x.yr.t) : '—', x.yr.r)}</td>
+      <td>${cell(isFinite(x.all.t) ? '★ ' + fmtMmSs(x.all.t) : '—', x.all.r)}</td>
+    </tr>`).join('');
+  return `
+  <section class="card" id="f2">
+    <span class="tag">Prioridad 2 · S</span>
+    <h2>Récords por distancia y ritmo sostenido</h2>
+    <p>Sustituye los récords de potencia por <strong>mejores tiempos por distancia</strong> (a partir de GPS) y por la <strong>velocidad más alta sostenida 20 min con FC ≥ 85 % LTHR</strong>. Los ● son récords del año en curso y los ★ son históricos.</p>
+    <table>
+      <thead><tr><th>Distancia</th><th>${CURRENT_YEAR}</th><th>Histórico</th></tr></thead>
+      <tbody>${body}
+        <tr>
+          <td>20 min ≥ 85 % LTHR</td>
+          <td>${cell('● ' + susYr.v.toFixed(1) + ' km/h', susYr.r)}</td>
+          <td>${cell('★ ' + sus.v.toFixed(1) + ' km/h', sus.r)}</td>
+        </tr>
+      </tbody>
+    </table>
+    <h3>Cómo se calcula</h3>
+    <div class="formula">tiempo(d) = min sobre salidas de (j − i)·5 s   con   cum[j] − cum[i] ≥ d</div>
+    <p class="muted">Los tiempos de 5 km y 10 km son muy sensibles al GPS. Conviene mostrar la fuente (GPS, sin cronometraje) en la UI.</p>
+  </section>`;
+}
+
+/* ---- F3. Ritmo a FC estable (análogo a la curva MMP) ---- */
+function sectionStableSpeed() {
+  const pts = [];
+  rides.forEach(r => {
+    const vals = [];
+    for (let k = 36; k < r.hr.length; k++) {
+      if (r.hr[k] >= 137 && r.hr[k] <= 143) vals.push(r.v[k] * 3.6);
+    }
+    if (vals.length < 30) return;
+    vals.sort((a, b) => a - b);
+    pts.push({ x: r.i, y: vals[Math.floor(vals.length / 2)] });
+  });
+  const smooth = pts.map(p => {
+    const win = pts.filter(q => q.x <= p.x && q.x > p.x - 30);
+    return { x: p.x, y: win.reduce((a, q) => a + q.y, 0) / win.length };
+  });
+  const first = avgRange(pts, 0, 60), last = avgRange(pts, DAYS - 60, DAYS);
+  const delta = (last - first) / first * 100;
+  const chart = svgChart({
+    xmin: 0, xmax: DAYS, ...yRange([pts, smooth]),
+    series: [
+      { pts, type: 'dot', color: 'var(--grey)', r: 2.2 },
+      { pts: smooth, color: 'var(--pine)', width: 2.2 }
+    ],
+    xFmt: v => fmtDate(dayDate(Math.min(DAYS - 1, Math.round(v)))).replace(/ de /g, ' ').slice(0, 9),
+    yFmt: v => v.toFixed(0) + ' km/h',
+    label: 'Velocidad a FC 137–143 bpm'
+  });
+  return `
+  <section class="card" id="f3">
+    <span class="tag">Prioridad 3 · M</span>
+    <h2>Ritmo a FC estable</h2>
+    <p>Análogo a la curva MMP: para una franja de FC fija (137–143 bpm), ¿a qué velocidad vas? Si la misma FC da más velocidad con el tiempo, la forma mejora. La línea verde es la media móvil de 30 días de cada salida.</p>
+    <div class="kpis">
+      <div class="kpi"><b>${first.toFixed(1)} km/h</b><span>media primeros 60 días</span></div>
+      <div class="kpi"><b>${last.toFixed(1)} km/h</b><span>media últimos 60 días</span></div>
+      <div class="kpi"><b class="${delta >= 0 ? 'pill-g' : 'pill-r'}">${delta >= 0 ? '+' : ''}${delta.toFixed(1)} %</b><span>cambio a la misma FC</span></div>
+    </div>
+    <div class="legend">
+      <span><i class="chip" style="background:var(--grey)"></i>Cada salida (mediana)</span>
+      <span><i class="chip" style="background:var(--pine)"></i>Media móvil 30 días</span>
+    </div>
+    <div class="svgwrap">${chart}</div>
+    <h3>Cómo se calcula</h3>
+    <div class="formula">v_salida = mediana{ v[k] : 137 ≤ FC[k] ≤ 143, k ≥ 3 min }   (mín. 2,5 min en franja)</div>
+  </section>`;
+}
+
+/* ---- F4. Plan anual: CTL objetivo con hrTSS ---- */
+function sectionAtp() {
+  const ctl0 = ctlArr[DAYS - 1];
+  const goal = 80, weeks = 8;
+  const N = weeks * 7, a = 41 / 42;
+  const x = (goal - Math.pow(a, N) * ctl0) / (1 - Math.pow(a, N));
+  // Proyección con TSS diario constante x
+  const proj = [];
+  let c = ctl0;
+  for (let t = 1; t <= N; t++) { c = c + (x - c) / 42; proj.push({ x: DAYS - 1 + t, y: c }); }
+  let maxWeekly = 0;
+  for (let t = 7; t < proj.length; t++) maxWeekly = Math.max(maxWeekly, proj[t].y - proj[t - 7].y);
+  const rampBand = ctl0 <= 45 ? 3 : ctl0 <= 70 ? 4 : 5;
+  const semaforo = maxWeekly <= rampBand ? 'pill-g' : maxWeekly <= rampBand + 3 ? 'pill-o' : 'pill-r';
+  const hist = []; for (let i = DAYS - 120; i < DAYS; i++) hist.push({ x: i, y: ctlArr[i] });
+  const chart = svgChart({
+    xmin: DAYS - 120, xmax: DAYS - 1 + N, ymin: 0, ymax: Math.max(goal, ...proj.map(p => p.y)) * 1.15,
+    bands: [{ x0: DAYS - 1, x1: DAYS - 1 + N, y0: 0, y1: 1000, color: 'var(--cobalt)', opacity: 0.06 }],
+    series: [
+      { pts: hist, color: 'var(--ink)', width: 1.8 },
+      { pts: proj, color: 'var(--cobalt)', width: 2, dash: true },
+      { pts: [{ x: DAYS - 120, y: goal }, { x: DAYS - 1 + N, y: goal }], color: 'var(--ochre)', width: 1, dash: true }
+    ],
+    xFmt: v => { const i = Math.round(v); return i < DAYS ? fmtDate(dayDate(i)).slice(0, 6) : 'Objetivo'; },
+    yFmt: v => v.toFixed(0),
+    label: 'CTL histórico y proyección'
+  });
+  return `
+  <section class="card" id="f4">
+    <span class="tag">Prioridad 4 · M</span>
+    <h2>Plan hacia un CTL objetivo</h2>
+    <p>Calcula el TSS diario necesario para llegar al CTL objetivo en ${weeks} semanas y comprueba si la rampa es razonable. Usa hrTSS, así que la precisión es menor que con potencia.</p>
+    <div>
+      <label>CTL objetivo <input type="number" value="${goal}" disabled></label>
+      <label>Semanas <input type="number" value="${weeks}" disabled></label>
+    </div>
+    <div class="kpis">
+      <div class="kpi"><b>${ctl0.toFixed(1)}</b><span>CTL actual</span></div>
+      <div class="kpi"><b>${(x * 7).toFixed(0)}</b><span>hrTSS semanal necesario</span></div>
+      <div class="kpi"><b class="${semaforo}">${maxWeekly.toFixed(1)}</b><span>rampa máx. proyectada (CTL/sem), límite ${rampBand}</span></div>
+    </div>
+    <div class="legend">
+      <span><i class="chip" style="background:var(--ink)"></i>CTL real</span>
+      <span><i class="chip" style="background:var(--cobalt)"></i>Proyección a TSS constante</span>
+      <span><i class="chip" style="background:var(--ochre)"></i>Objetivo</span>
+    </div>
+    <div class="svgwrap">${chart}</div>
+    <h3>Cómo se calcula</h3>
+    <div class="formula">CTL_N = a^N·CTL_0 + x·(1 − a^N),  a = 41/42   ⇒   x = (CTL_obj − a^N·CTL_0) / (1 − a^N)</div>
+    <p class="muted">Semáforo de rampa orientativo según la guía de TrainingPeaks: ≤ 3 si CTL ≤ 45; ≤ 4 si 45–70; ≤ 5 si > 70. Cada punto de hrTSS es sólo una aproximación.</p>${maxWeekly > rampBand ? '<p class="pill-r">Con este plazo la rampa supera el límite: alarga las semanas o baja el objetivo.</p>' : ''}
+  </section>`;
+}
+
+/* ---- F5. Cumplimiento planificado vs realizado ---- */
+function sectionCompliance() {
+  const rows = [];
+  for (let i = DAYS - 42; i < DAYS; i++) {
+    const plan = planMap[i];
+    const ride = rides.find(r => r.i === i);
+    if (!plan && !ride) continue;
+    const d = dayDate(i);
+    if (!plan && ride) { rows.push({ d, plan: 'Sin planificar', status: 'gris', label: 'Sin planificar', ride }); continue; }
+    if (!ride) { rows.push({ d, plan: planFor(plan).name, status: 'rojo', label: 'No realizado' }); continue; }
+    const p = planTss(plan);
+    const pct = ride.tss / p.tss * 100;
+    let status = 'naranja';
+    if (Math.abs(pct - 100) <= 20) status = 'verde';
+    else if ((pct >= 50 && pct <= 79) || (pct >= 121 && pct <= 150)) status = 'amarillo';
+    rows.push({ d, plan: planFor(plan).name, status, label: pct.toFixed(0) + ' % del TSS planificado', ride });
+  }
+  const colorOf = { verde: 'var(--pine)', amarillo: 'var(--ochre)', naranja: '#d26b1f', rojo: 'var(--crimson)', gris: 'var(--grey)' };
+  const cnt = s => rows.filter(r => r.status === s).length;
+  const body = rows.map(r => `
+    <tr>
+      <td>${fmtDate(r.d)}</td>
+      <td>${r.plan}</td>
+      <td><i class="chip" style="background:${colorOf[r.status]}"></i>${r.label}</td>
+      <td>${r.ride ? r.ride.avgHR.toFixed(0) + ' bpm · ' + r.ride.km.toFixed(1) + ' km' : '—'}</td>
+    </tr>`).join('');
+  return `
+  <section class="card" id="f5">
+    <span class="tag">Prioridad 5 · L</span>
+    <h2>Cumplimiento planificado vs realizado</h2>
+    <p>Compara cada día planificado de las últimas 6 semanas con la salida real. El color usa el TSS (que aquí sale de la FC, sin potencia): verde ±20 %, amarillo 50–79 % o 121–150 %, naranja el resto, rojo si no se hizo y gris si no estaba planificada.</p>
+    <div class="legend">
+      <span><i class="chip" style="background:${colorOf.verde}"></i>Verde ${cnt('verde')}</span>
+      <span><i class="chip" style="background:${colorOf.amarillo}"></i>Amarillo ${cnt('amarillo')}</span>
+      <span><i class="chip" style="background:${colorOf.naranja}"></i>Naranja ${cnt('naranja')}</span>
+      <span><i class="chip" style="background:${colorOf.rojo}"></i>Rojo ${cnt('rojo')}</span>
+      <span><i class="chip" style="background:${colorOf.gris}"></i>Gris ${cnt('gris')}</span>
+    </div>
+    <table>
+      <thead><tr><th>Día</th><th>Plan</th><th>Cumplimiento</th><th>Realizado</th></tr></thead>
+      <tbody>${body}</tbody>
+    </table>
+    <h3>Cómo se calcula</h3>
+    <div class="formula">cumplimiento = hrTSS_real / hrTSS_planificado · 100</div>
+  </section>`;
+}
+
+/* ---- F6. Estimación automática del LTHR ---- */
+function sectionLthr() {
+  let best = null;
+  rides.filter(r => r.i >= DAYS - 30).forEach(r => {
+    const b = bestWindow(r, 240, h => h >= 0.9 * LTHR);
+    if (b && (!best || b.avgV > best.avgV)) best = { ...b, r };
+  });
+  if (!best) {
+    return `<section class="card" id="f6"><span class="tag">Prioridad 6 · M</span><h2>Estimación automática del LTHR</h2>
+    <p>No hay en los últimos 30 días ningún bloque de 20 min con FC ≥ 90 % del LTHR. Sin ese esfuerzo no se puede estimar: la app debería pedir un test.</p></section>`;
+  }
+  const cand = best.avgH * 0.95;
+  const diff = cand - LTHR;
+  return `
+  <section class="card" id="f6">
+    <span class="tag">Prioridad 6 · M</span>
+    <h2>Estimación automática del LTHR</h2>
+    <p>Busca, en los últimos 30 días, el mejor bloque de 20 min con FC ≥ 90 % del LTHR (el de mayor velocidad media) y estima el LTHR como el 95 % de su FC media, la regla de Joe Friel para un test de 20 min. La app la propondría como actualización de ajustes, no la aplicaría sola.</p>
+    <div class="kpis">
+      <div class="kpi"><b>${LTHR} bpm</b><span>LTHR actual en ajustes</span></div>
+      <div class="kpi"><b>${cand.toFixed(0)} bpm</b><span>LTHR estimado</span></div>
+      <div class="kpi"><b class="${Math.abs(diff) <= 3 ? 'pill-g' : 'pill-o'}">${diff >= 0 ? '+' : ''}${diff.toFixed(0)} bpm</b><span>diferencia</span></div>
+    </div>
+    <p class="muted">Bloque: ${fmtDate(dayDate(best.r.i))} · ${(best.avgV * 3.6).toFixed(1)} km/h a ${best.avgH.toFixed(0)} bpm de media.</p>
+    <h3>Cómo se calcula</h3>
+    <div class="formula">LTHR_est = 0,95 · mean(FC) sobre argmax_ventana(v̄, 20 min)</div>
+    <p class="muted">Aviso: la FC sube lentamente, así que el bloque debe ser un esfuerzo sostenido y no un tramo de sprint. El resultado se ve afectado por calor, altitud y fatiga.</p>
+  </section>`;
+}
+
+/* ---- Extra: eficiencia aeróbica (EF) ---- */
+function sectionEf() {
+  const pts = [];
+  rides.forEach(r => {
+    if (r.dur < 20 * 60) return;
+    if (r.avgHR >= 0.8 * LTHR) return;
+    pts.push({ x: r.i, y: r.avgV * 60 / r.avgHR });
+  });
+  const first = avgRange(pts, 0, 60), last = avgRange(pts, DAYS - 60, DAYS);
+  const delta = (last - first) / first * 100;
+  const fit = linearFit(pts);
+  const line = fit ? [{ x: 0, y: fit.b }, { x: DAYS, y: fit.m * DAYS + fit.b }] : [];
+  const chart = svgChart({
+    xmin: 0, xmax: DAYS, ...yRange([pts, line]),
+    series: [
+      { pts, type: 'dot', color: 'var(--grey)', r: 2.4 },
+      { pts: line, color: 'var(--pine)', width: 2.2 }
+    ],
+    xFmt: v => fmtDate(dayDate(Math.min(DAYS - 1, Math.round(v)))).slice(0, 6),
+    yFmt: v => v.toFixed(1),
+    label: 'Eficiencia aeróbica'
+  });
+  return `
+  <section class="card" id="extra">
+    <span class="tag">Extra · S–M</span>
+    <h2>Eficiencia aeróbica (EF)</h2>
+    <p>En salidas suaves y estables (≥ 20 min, FC < 80 % LTHR), la velocidad que logras por cada latido. Si sube con el tiempo, la base aeróbica mejora. Va muy bien junto al desacoplamiento que ya tiene Etapa.</p>
+    <div class="kpis">
+      <div class="kpi"><b>${first.toFixed(2)}</b><span>EF media primeros 60 días</span></div>
+      <div class="kpi"><b>${last.toFixed(2)}</b><span>EF media últimos 60 días</span></div>
+      <div class="kpi"><b class="${delta >= 0 ? 'pill-g' : 'pill-r'}">${delta >= 0 ? '+' : ''}${delta.toFixed(1)} %</b><span>cambio</span></div>
+    </div>
+    <div class="svgwrap">${chart}</div>
+    <h3>Cómo se calcula</h3>
+    <div class="formula">EF = velocidad_media (m/min) / FC_media (bpm)</div>
+  </section>`;
+}
+
+/* ============================================================
+   4. Render
+   ============================================================ */
+const last7 = rides.filter(r => r.i >= DAYS - 7).length;
+app.innerHTML = `
+  <section class="card">
+    <div class="kpis">
+      <div class="kpi"><b>${rides.length}</b><span>salidas en ${DAYS} días</span></div>
+      <div class="kpi"><b>${ctlArr[DAYS - 1].toFixed(1)}</b><span>CTL actual</span></div>
+      <div class="kpi"><b>${(ctlArr[DAYS - 1] - atlArr[DAYS - 1]).toFixed(1)}</b><span>TSB actual</span></div>
+      <div class="kpi"><b>${last7}</b><span>salidas últimos 7 días</span></div>
+    </div>
+    <p class="muted">Orden de prioridad propuesto: 2 → 1 → 3 → 6 → 4 → 5. La eficiencia aeróbica es una función extra.</p>
+  </section>
+  ${sectionRecords()}
+  ${sectionOverlay()}
+  ${sectionStableSpeed()}
+  ${sectionLthr()}
+  ${sectionAtp()}
+  ${sectionCompliance()}
+  ${sectionEf()}
+`;
+</script>
+</body>
+</html>

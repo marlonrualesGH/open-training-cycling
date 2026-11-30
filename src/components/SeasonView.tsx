@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
-import { Calendar, CalendarDays, Flame, Mountain, Route, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { formatEs } from '../lib/rideInsights';
 import {
   computeSeasonDataset,
   FORM_ZONES,
   formatDurationHm,
-  formatNumberEs,
   PmcDayPoint,
   SeasonDataset,
   SeasonRange,
@@ -31,38 +31,12 @@ const WEEKDAY_LETTER = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 
 type BubbleMetric = 'duration' | 'tss' | 'distance';
 
-function getIntensityColor(level: 0 | 1 | 2 | 3 | 4): string {
-  switch (level) {
-    case 4:
-      return '#1B5E9E';
-    case 3:
-      return '#3E7AA6';
-    case 2:
-      return '#7FA6C6';
-    case 1:
-      return '#BFD3E4';
-    default:
-      return '#EFF2EC';
-  }
+function getCalToken(level: 0 | 1 | 2 | 3 | 4): string {
+  return `var(--cal-${level})`;
 }
 
-function getIntensityTextColor(level: 0 | 1 | 2 | 3 | 4): string {
-  return level <= 2 ? '#123A5C' : '#FFFFFF';
-}
-
-function getHeatmapColor(level: 0 | 1 | 2 | 3 | 4): string {
-  switch (level) {
-    case 4:
-      return '#1B5E9E';
-    case 3:
-      return '#3E7AA6';
-    case 2:
-      return '#7FA6C6';
-    case 1:
-      return '#BFD3E4';
-    default:
-      return '#EFF2EC';
-  }
+function getCalTextToken(level: 0 | 1 | 2 | 3 | 4): string {
+  return level <= 2 ? 'var(--cal-text-low)' : 'var(--cal-text-high)';
 }
 
 function formatBubbleLabel(day: TrainingLogDay, metric: BubbleMetric): string {
@@ -70,9 +44,7 @@ function formatBubbleLabel(day: TrainingLogDay, metric: BubbleMetric): string {
     return `${day.totalTss}`;
   }
   if (metric === 'distance') {
-    return day.totalDistanceKm >= 100
-      ? `${Math.round(day.totalDistanceKm)}k`
-      : `${day.totalDistanceKm.toFixed(0)}k`;
+    return `${Math.round(day.totalDistanceKm)}k`;
   }
   const mins = Math.round(day.totalDurationSec / 60);
   if (mins >= 60) {
@@ -100,127 +72,55 @@ function formatDateBadgeEs(dateIso: string): string {
   });
 }
 
-function getRampTone(rampRate: number): 'positive' | 'high' | 'negative' | 'neutral' {
-  if (rampRate > 7) return 'high';
-  if (rampRate >= 0.5) return 'positive';
-  if (rampRate <= -1.5) return 'negative';
-  return 'neutral';
-}
-
-function SeasonFormHero({ dataset }: { dataset: SeasonDataset }) {
-  const {
-    formZone,
-    formSpectrumPct,
-    latestPmc,
-    rampRatePerWeek,
-    acRatio,
-    acStatusLabel,
-  } = dataset;
-  const rampTone = getRampTone(rampRatePerWeek);
+function SeasonFormBand({ dataset }: { dataset: SeasonDataset }) {
+  const { formZone, formSpectrumPct, latestPmc } = dataset;
 
   return (
-    <section className="sv-b-form-hero panel" aria-label="Estado de forma y carga aguda-crónica">
-      <div className="sv-b-spectrum-col">
-        <div className="sv-b-spectrum-top">
-          <div>
-            <h2 className="sv-card-title">Estado de forma (TSB)</h2>
-            <p className="sv-card-sub">{formZone.shortNote}</p>
-          </div>
-          <span
-            className="sv-b-form-badge"
-            style={{
-              backgroundColor: formZone.tint,
-              color: formZone.color,
-              borderColor: `${formZone.color}44`,
-            }}
-          >
-            {formZone.label} · {latestPmc.tsb >= 0 ? '+' : ''}
-            {latestPmc.tsb.toFixed(1)}
+    <section className="sv-form-band" data-r="" style={{ '--i': 2 } as React.CSSProperties} aria-label="Estado de forma y diagnóstico">
+      <div className="sv-form-copy">
+        <div className="sv-form-title-row">
+          <h2>Estado de forma</h2>
+          <span className="sv-form-status tabular-nums">
+            <i style={{ background: formZone.color }} aria-hidden="true" />
+            <span>
+              {formZone.label} ({latestPmc.tsb >= 0 ? '+' : ''}
+              {formatEs(latestPmc.tsb, 1)})
+            </span>
           </span>
         </div>
-
-        <div className="sv-b-spectrum-wrap">
-          <div className="sv-b-spectrum-track" aria-hidden="true">
-            {FORM_ZONES.map((zone) => (
-              <div
-                key={zone.id}
-                className={`sv-b-spectrum-seg ${zone.id === formZone.id ? 'is-current' : ''}`}
-                style={{
-                  backgroundColor: zone.color,
-                  opacity: zone.id === formZone.id ? 1 : 0.32,
-                }}
-              />
-            ))}
-            <div
-              className="sv-b-spectrum-pin"
-              style={{ left: `${formSpectrumPct}%` }}
-              title={`TSB ${latestPmc.tsb >= 0 ? '+' : ''}${latestPmc.tsb.toFixed(1)} (${formZone.label})`}
-            >
-              <span className="sv-b-spectrum-pin-dot" />
-            </div>
-          </div>
-          <div className="sv-b-spectrum-labels">
-            {FORM_ZONES.map((zone) => (
-              <div
-                key={zone.id}
-                className={`sv-b-spectrum-label ${zone.id === formZone.id ? 'is-current' : ''}`}
-              >
-                <span>{zone.label}</span>
-                <span className="mono">{zone.rangeText}</span>
-              </div>
-            ))}
-          </div>
-        </div>
+        <p className="sv-form-diagnosis">{dataset.naturalDiagnosis}</p>
       </div>
 
-      <div className="sv-b-kpi-strip tabular-nums">
-        <div className="sv-b-kpi-cell">
-          <span className="sv-b-kpi-name">Aptitud (CTL)</span>
-          <div className="sv-b-kpi-main">
-            <strong className="mono is-cobalt">{latestPmc.ctl.toFixed(1)}</strong>
-            <span className={`sv-b-ramp-pill is-${rampTone} mono`}>
-              {rampRatePerWeek >= 0 ? '+' : ''}
-              {rampRatePerWeek.toFixed(1)}/sem
-            </span>
-          </div>
-          <span className="sv-b-kpi-foot">Carga crónica 42 días</span>
+      <div className="sv-spectrum-col">
+        <div className="sv-spectrum-track" aria-hidden="true">
+          {FORM_ZONES.map((zone) => (
+            <div
+              key={zone.id}
+              className={`sv-spectrum-seg ${zone.id === formZone.id ? 'is-current' : ''}`}
+              style={{ background: zone.color }}
+            />
+          ))}
+          <div
+            className="sv-spectrum-needle"
+            style={{ left: `${formSpectrumPct}%` }}
+            title={`TSB ${latestPmc.tsb >= 0 ? '+' : ''}${formatEs(latestPmc.tsb, 1)} (${formZone.label})`}
+          />
         </div>
-
-        <div className="sv-b-kpi-cell">
-          <span className="sv-b-kpi-name">Fatiga (ATL)</span>
-          <div className="sv-b-kpi-main">
-            <strong className="mono is-crimson">{latestPmc.atl.toFixed(1)}</strong>
-          </div>
-          <span className="sv-b-kpi-foot">Carga aguda 7 días</span>
-        </div>
-
-        <div className="sv-b-kpi-cell">
-          <span className="sv-b-kpi-name">Forma (TSB)</span>
-          <div className="sv-b-kpi-main">
-            <strong className="mono" style={{ color: formZone.color }}>
-              {latestPmc.tsb >= 0 ? '+' : ''}
-              {latestPmc.tsb.toFixed(1)}
-            </strong>
-          </div>
-          <span className="sv-b-kpi-foot">{formZone.label}</span>
-        </div>
-
-        <div className="sv-b-kpi-cell">
-          <span className="sv-b-kpi-name">Ratio A:C</span>
-          <div className="sv-b-kpi-main">
-            <strong className="mono">{acRatio !== null ? acRatio.toFixed(2) : '—'}</strong>
-            <span className="sv-b-ac-pill">{acStatusLabel}</span>
-          </div>
-          <span className="sv-b-kpi-foot">Aguda ÷ Crónica</span>
+        <div className="sv-spectrum-labels">
+          {FORM_ZONES.map((zone) => (
+            <div
+              key={zone.id}
+              className={`sv-spectrum-label ${zone.id === formZone.id ? 'is-current' : ''}`}
+            >
+              <span>{zone.label}</span>
+              <span className="tabular-nums">{zone.rangeText}</span>
+            </div>
+          ))}
         </div>
       </div>
     </section>
   );
 }
-
-/* ============================================================================
-   Main View
-   ============================================================================ */
 
 export function SeasonView({ rides, settings, onOpenRide }: SeasonViewProps) {
   const [range, setRange] = useState<SeasonRange>('12w');
@@ -232,47 +132,36 @@ export function SeasonView({ rides, settings, onOpenRide }: SeasonViewProps) {
 
   return (
     <div className="sv-root">
-      <div className="sv-toolbar panel">
-        <div className="sv-toolbar-left">
-          <Calendar size={15} className="sv-icon-cobalt" aria-hidden="true" />
-          <div className="sv-toolbar-heading">
-            <strong>Resumen de temporada</strong>
-            <span>
-              {dataset.rangeLabel} · {dataset.totals.ridesCount} salidas
-            </span>
-          </div>
+      <div className="sv-title-block" data-r="" style={{ '--i': 0 } as React.CSSProperties}>
+        <div>
+          <h1>Temporada</h1>
+          <p className="sv-meta tabular-nums">
+            {dataset.rangeLabel}, {dataset.totals.ridesCount}{' '}
+            {dataset.totals.ridesCount === 1 ? 'salida' : 'salidas'}. {dataset.calibrationLabel}.
+          </p>
         </div>
 
-        <div className="sv-toolbar-right">
-          <span className="sv-cal-chip mono" title="Calibración fisiológica activa">
-            {dataset.calibrationLabel}
-          </span>
-
-          <div className="sv-range-switch" role="group" aria-label="Rango temporal">
-            {RANGE_OPTIONS.map((opt) => (
-              <button
-                key={opt.id}
-                type="button"
-                aria-pressed={range === opt.id}
-                className={`sv-range-btn ${range === opt.id ? 'is-active' : ''}`}
-                onClick={() => setRange(opt.id)}
-              >
-                {opt.label}
-              </button>
-            ))}
-          </div>
+        <div className="sv-range-switch" role="group" aria-label="Rango temporal">
+          {RANGE_OPTIONS.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              aria-pressed={range === opt.id}
+              className={`sv-range-btn ${range === opt.id ? 'is-active' : ''}`}
+              onClick={() => setRange(opt.id)}
+            >
+              {opt.label}
+            </button>
+          ))}
         </div>
       </div>
 
       {rides.length === 0 ? (
-        <section className="sv-empty panel">
-          <div className="sv-empty-icon" aria-hidden="true">
-            <Mountain size={22} />
-          </div>
+        <section className="sv-empty rule-top">
           <h2>Sin salidas para analizar la temporada</h2>
           <p>
-            Sube archivos .FIT o .GPX o importa actividades desde Strava para construir tu curva
-            CTL/ATL/TSB, zonas acumuladas y diario de entrenamiento.
+            Importa archivos .FIT o .GPX o descarga actividades desde Strava para construir tu
+            curva CTL/ATL/TSB y el diario semanal de entrenamiento.
           </p>
         </section>
       ) : (
@@ -282,18 +171,14 @@ export function SeasonView({ rides, settings, onOpenRide }: SeasonViewProps) {
   );
 }
 
-/* ============================================================================
-   Season view — intervals.icu style load calendar
-   ============================================================================ */
-
-const PMC_B_W = 400;
-const PMC_B_H = 128;
-const PMC_B_PAD_L = 30;
-const PMC_B_PAD_R = 12;
-const PMC_B_PAD_T = 10;
-const PMC_B_PAD_B = 20;
-const PMC_B_PLOT_W = PMC_B_W - PMC_B_PAD_L - PMC_B_PAD_R;
-const PMC_B_PLOT_H = PMC_B_H - PMC_B_PAD_T - PMC_B_PAD_B;
+const PMC_W = 540;
+const PMC_H = 190;
+const PMC_PAD_L = 34;
+const PMC_PAD_R = 12;
+const PMC_PAD_T = 14;
+const PMC_PAD_B = 22;
+const PMC_PLOT_W = PMC_W - PMC_PAD_L - PMC_PAD_R;
+const PMC_PLOT_H = PMC_H - PMC_PAD_T - PMC_PAD_B;
 
 function SeasonCalendarView({
   dataset,
@@ -305,16 +190,26 @@ function SeasonCalendarView({
   onOpenRide?: (rideId: string) => void;
 }) {
   const [bubbleMetric, setBubbleMetric] = useState<BubbleMetric>('duration');
-  // Día seleccionado por clic: muestra el detalle compacto debajo del calendario.
   const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
   const [hoveredDay, setHoveredDay] = useState<{
     day: TrainingLogDay;
     weekIdx: number;
   } | null>(null);
   const [hoveredHeatmapIso, setHoveredHeatmapIso] = useState<string | null>(null);
-  const [hoveredCompactPmcIdx, setHoveredCompactPmcIdx] = useState<number | null>(null);
+  const [hoveredPmcIdx, setHoveredPmcIdx] = useState<number | null>(null);
 
-  const { totals, activeWeekStreak, weeksDesc, heatmap12w, pmcDays, latestPmc } = dataset;
+  const {
+    totals,
+    activeWeekStreak,
+    weeksDesc,
+    heatmap12w,
+    pmcDays,
+    latestPmc,
+    rampRatePerWeek,
+    acRatio,
+    acStatusLabel,
+    formZone,
+  } = dataset;
 
   const maxWeekDistance = useMemo(
     () => Math.max(10, ...weeksDesc.map((w) => w.distanceKm)),
@@ -347,7 +242,7 @@ function SeasonCalendarView({
     return heatmap12w.days.find((d) => d.dateIso === hoveredHeatmapIso) ?? null;
   }, [hoveredHeatmapIso, heatmap12w.days]);
 
-  const compactPmc = useMemo(() => {
+  const pmcGeometry = useMemo(() => {
     let minVal = -12;
     let maxVal = 16;
     for (const d of pmcDays) {
@@ -358,9 +253,9 @@ function SeasonCalendarView({
     const maxY = Math.ceil((maxVal + 4) / 10) * 10;
     const span = Math.max(20, maxY - minY);
     const xOf = (idx: number) =>
-      PMC_B_PAD_L + (pmcDays.length > 1 ? (idx / (pmcDays.length - 1)) * PMC_B_PLOT_W : 0);
+      PMC_PAD_L + (pmcDays.length > 1 ? (idx / (pmcDays.length - 1)) * PMC_PLOT_W : 0);
     const yOf = (val: number) =>
-      PMC_B_PAD_T + PMC_B_PLOT_H - ((val - minY) / span) * PMC_B_PLOT_H;
+      PMC_PAD_T + PMC_PLOT_H - ((val - minY) / span) * PMC_PLOT_H;
     const build = (pick: (d: PmcDayPoint) => number) =>
       pmcDays
         .map((d, i) => `${i === 0 ? 'M' : 'L'}${xOf(i).toFixed(1)},${yOf(pick(d)).toFixed(1)}`)
@@ -385,82 +280,104 @@ function SeasonCalendarView({
     };
   }, [pmcDays]);
 
-  const activeCompactPmc =
-    hoveredCompactPmcIdx !== null && pmcDays[hoveredCompactPmcIdx]
-      ? pmcDays[hoveredCompactPmcIdx]
-      : latestPmc;
+  const activePmc =
+    hoveredPmcIdx !== null && pmcDays[hoveredPmcIdx] ? pmcDays[hoveredPmcIdx] : latestPmc;
 
   return (
-    <div className="sv-b-layout">
-      {/* Form spectrum + load KPIs */}
-      <SeasonFormHero dataset={dataset} />
-
-      {/* Consistency & Volume Strip */}
-      <section className="sv-b-summary panel" aria-label="Consistencia y volumen">
-        <div className="sv-b-stat">
-          <div className="sv-b-stat-label">
-            <Flame size={14} className="sv-icon-strava" aria-hidden="true" />
-            <span>Racha activa</span>
-          </div>
-          <strong className="sv-b-stat-val mono">
-            {activeWeekStreak} {activeWeekStreak === 1 ? 'semana' : 'semanas'}
-          </strong>
-          <span className="sv-b-stat-sub">
-            {totals.activeDaysInRange} días con bici en {dataset.rangeLabel.toLowerCase()}
+    <div className="sv-body">
+      {/* 8-KPI Strip */}
+      <dl
+        className="sv-metrics tabular-nums"
+        data-r=""
+        style={{ '--i': 1 } as React.CSSProperties}
+        aria-label="Indicadores de carga y volumen"
+      >
+        <div className="sv-metric">
+          <dt>Aptitud (CTL)</dt>
+          <dd>{formatEs(latestPmc.ctl, 1)}</dd>
+          <span className="sv-metric-sub">
+            {rampRatePerWeek >= 0 ? '+' : ''}
+            {formatEs(rampRatePerWeek, 1)} / sem.
           </span>
         </div>
 
-        <div className="sv-b-stat">
-          <div className="sv-b-stat-label">
-            <CalendarDays size={14} className="sv-icon-cobalt" aria-hidden="true" />
-            <span>Horas acumuladas</span>
-          </div>
-          <strong className="sv-b-stat-val mono">{formatDurationHm(totals.movingTimeSec)}</strong>
-          <span className="sv-b-stat-sub">Media {totals.avgWeeklyHours.toFixed(1)} h / semana</span>
+        <div className="sv-metric">
+          <dt>Fatiga (ATL)</dt>
+          <dd>{formatEs(latestPmc.atl, 1)}</dd>
+          <span className="sv-metric-sub">Carga aguda 7 días</span>
         </div>
 
-        <div className="sv-b-stat">
-          <div className="sv-b-stat-label">
-            <Route size={14} className="sv-icon-pine" aria-hidden="true" />
-            <span>Distancia</span>
-          </div>
-          <strong className="sv-b-stat-val mono">{formatNumberEs(totals.distanceKm, 1)} km</strong>
-          <span className="sv-b-stat-sub">
-            {totals.ridesCount} salidas · {totals.avgRideDistanceKm.toFixed(1)} km/sal.
+        <div className="sv-metric">
+          <dt>Forma (TSB)</dt>
+          <dd>
+            {latestPmc.tsb >= 0 ? '+' : ''}
+            {formatEs(latestPmc.tsb, 1)}
+          </dd>
+          <span className="sv-metric-sub">{formZone.label}</span>
+        </div>
+
+        <div className="sv-metric">
+          <dt>Ratio A:C</dt>
+          <dd>{acRatio !== null ? formatEs(acRatio, 2) : '—'}</dd>
+          <span className="sv-metric-sub">{acStatusLabel}</span>
+        </div>
+
+        <div className="sv-metric">
+          <dt>Racha activa</dt>
+          <dd>
+            {activeWeekStreak}
+            <small>sem.</small>
+          </dd>
+          <span className="sv-metric-sub">{totals.activeDaysInRange} días con bici</span>
+        </div>
+
+        <div className="sv-metric">
+          <dt>Horas acumuladas</dt>
+          <dd>{formatDurationHm(totals.movingTimeSec)}</dd>
+          <span className="sv-metric-sub">
+            Media {formatEs(totals.avgWeeklyHours, 1)} h / sem.
           </span>
         </div>
 
-        <div className="sv-b-stat">
-          <div className="sv-b-stat-label">
-            <Mountain size={14} className="sv-icon-ochre" aria-hidden="true" />
-            <span>Desnivel+</span>
-          </div>
-          <strong className="sv-b-stat-val mono is-ochre">
-            +{formatNumberEs(totals.elevationGainM)} m
-          </strong>
-          <span className="sv-b-stat-sub">Media {totals.elevPerKm.toFixed(1)} m/km</span>
+        <div className="sv-metric">
+          <dt>Distancia</dt>
+          <dd>
+            {formatEs(totals.distanceKm, 1)}
+            <small>km</small>
+          </dd>
+          <span className="sv-metric-sub">
+            {totals.ridesCount} sal. · {formatEs(totals.avgRideDistanceKm, 1)} km/sal.
+          </span>
         </div>
-      </section>
 
-      {/* Strava-style Weekly Training Log Matrix */}
-      <section className="sv-b-matrix-card panel" aria-label="Diario semanal de entrenamientos">
-        <div className="sv-card-header">
-          <div className="sv-card-header-left">
-            <Calendar size={15} className="sv-icon-strava" aria-hidden="true" />
-            <div>
-              <h2 className="sv-card-title">Calendario de carga</h2>
-              <p className="sv-card-sub">
-                {weeksDesc.length} semanas · burbuja proporcional a{' '}
-                {bubbleMetric === 'duration'
-                  ? 'duración'
-                  : bubbleMetric === 'tss'
-                    ? 'TSS'
-                    : 'distancia'}
-              </p>
-            </div>
+        <div className="sv-metric">
+          <dt>Desnivel positivo</dt>
+          <dd>
+            {formatEs(totals.elevationGainM)}
+            <small>m</small>
+          </dd>
+          <span className="sv-metric-sub">Media {formatEs(totals.elevPerKm, 1)} m/km</span>
+        </div>
+      </dl>
+
+      <SeasonFormBand dataset={dataset} />
+
+      {/* Weekly Training Log Matrix */}
+      <section className="sv-section" data-r="" style={{ '--i': 3 } as React.CSSProperties} aria-label="Calendario de carga semanal">
+        <div className="sec-head">
+          <div>
+            <h2>Calendario de carga</h2>
+            <p className="sec-note">
+              {weeksDesc.length} semanas, burbuja proporcional a{' '}
+              {bubbleMetric === 'duration'
+                ? 'duración'
+                : bubbleMetric === 'tss'
+                  ? 'TSS'
+                  : 'distancia'}
+            </p>
           </div>
 
-          <div className="sv-b-matrix-controls">
+          <div className="sv-matrix-controls">
             <div className="sv-mini-switch" role="group" aria-label="Métrica de burbuja">
               <button
                 type="button"
@@ -485,33 +402,33 @@ function SeasonCalendarView({
               </button>
             </div>
 
-            <div className="sv-legend">
-              <span className="sv-legend-item">
-                <span className="sv-dot" style={{ backgroundColor: getIntensityColor(1) }} />
+            <div className="sv-legend" aria-label="Escala de intensidad">
+              <span>
+                <i style={{ background: getCalToken(1) }} />
                 Suave
               </span>
-              <span className="sv-legend-item">
-                <span className="sv-dot" style={{ backgroundColor: getIntensityColor(2) }} />
+              <span>
+                <i style={{ background: getCalToken(2) }} />
                 Moderada
               </span>
-              <span className="sv-legend-item">
-                <span className="sv-dot" style={{ backgroundColor: getIntensityColor(3) }} />
+              <span>
+                <i style={{ background: getCalToken(3) }} />
                 Alta
               </span>
-              <span className="sv-legend-item">
-                <span className="sv-dot" style={{ backgroundColor: getIntensityColor(4) }} />
+              <span>
+                <i style={{ background: getCalToken(4) }} />
                 Máxima
               </span>
             </div>
           </div>
         </div>
 
-        <div className="sv-b-matrix-scroll">
-          <div className="sv-b-matrix-grid">
-            <div className="sv-b-matrix-head">
-              <div className="sv-b-col-week">Semana y resumen</div>
+        <div className="sv-matrix-scroll">
+          <div className="sv-matrix-grid">
+            <div className="sv-matrix-head">
+              <div className="sv-col-week">Semana</div>
               {WEEKDAY_SHORT.map((dayName) => (
-                <div key={dayName} className="sv-b-col-day">
+                <div key={dayName} className="sv-col-day">
                   {dayName}
                 </div>
               ))}
@@ -520,30 +437,28 @@ function SeasonCalendarView({
             {weeksDesc.map((week, weekIdx) => {
               const barPct =
                 week.distanceKm > 0
-                  ? Math.max(8, Math.round((week.distanceKm / maxWeekDistance) * 100))
+                  ? Math.max(6, Math.round((week.distanceKm / maxWeekDistance) * 100))
                   : 0;
               return (
                 <div
                   key={week.weekKey}
-                  className={`sv-b-week-row ${week.isCurrentWeek ? 'is-current' : ''}`}
+                  className={`sv-week-row ${week.isCurrentWeek ? 'is-current' : ''}`}
                 >
-                  <div className="sv-b-week-meta">
-                    <div className="sv-b-week-title-line">
+                  <div className="sv-week-meta">
+                    <div className="sv-week-title-line">
                       <strong>{week.weekRangeLabel}</strong>
-                      {week.isCurrentWeek && <span className="sv-b-now-badge">Actual</span>}
+                      {week.isCurrentWeek && <span className="sv-now-tag">Actual</span>}
                     </div>
-                    <div className="sv-b-week-nums tabular-nums mono">
-                      <span>{week.distanceKm.toFixed(0)} km</span>
-                      <span>·</span>
+                    <div className="sv-week-nums tabular-nums">
+                      <span>{formatEs(week.distanceKm)} km</span>
                       <span>{formatDurationHm(week.movingTimeSec)}</span>
-                      <span>·</span>
-                      <span>+{formatNumberEs(week.elevationGainM)} m</span>
+                      <span>+{formatEs(week.elevationGainM)} m</span>
                     </div>
-                    <div className="sv-b-week-bar-row">
-                      <div className="sv-b-week-bar-track" aria-hidden="true">
-                        <div className="sv-b-week-bar-fill" style={{ width: `${barPct}%` }} />
+                    <div className="sv-week-bar-row tabular-nums">
+                      <div className="sv-week-bar-track" aria-hidden="true">
+                        <div className="sv-week-bar-fill" style={{ width: `${barPct}%` }} />
                       </div>
-                      <span className="sv-b-week-tss mono">{week.tss} TSS</span>
+                      <span className="sv-week-tss">{formatEs(week.tss)} TSS</span>
                     </div>
                   </div>
 
@@ -560,20 +475,20 @@ function SeasonCalendarView({
                     return (
                       <div
                         key={day.dateIso}
-                        className={`sv-b-day-cell ${day.isToday ? 'is-today' : ''} ${day.isFuture ? 'is-future' : ''}`}
+                        className={`sv-day-cell ${day.isToday ? 'is-today' : ''} ${day.isFuture ? 'is-future' : ''}`}
                       >
-                        <span className="sv-b-day-num mono">{day.dayOfMonth}</span>
+                        <span className="sv-day-num tabular-nums">{day.dayOfMonth}</span>
 
                         {hasRide ? (
-                          <div className="sv-b-bubble-wrap">
+                          <div className="sv-bubble-wrap">
                             <button
                               type="button"
-                              className={`sv-b-bubble mono ${isHovered ? 'is-hovered' : ''}`}
+                              className={`sv-bubble tabular-nums ${isHovered ? 'is-hovered' : ''} ${selectedDayIso === day.dateIso ? 'is-selected' : ''}`}
                               style={{
                                 width: `${bubbleSize}px`,
                                 height: `${bubbleSize}px`,
-                                backgroundColor: getIntensityColor(day.intensityLevel),
-                                color: getIntensityTextColor(day.intensityLevel),
+                                background: getCalToken(day.intensityLevel),
+                                color: getCalTextToken(day.intensityLevel),
                               }}
                               onClick={() =>
                                 setSelectedDayIso((prev) =>
@@ -585,34 +500,34 @@ function SeasonCalendarView({
                               onMouseLeave={() => setHoveredDay(null)}
                               onFocus={() => setHoveredDay({ day, weekIdx })}
                               onBlur={() => setHoveredDay(null)}
-                              aria-label={`${day.rides.map((r) => r.name).join(', ')}: ${day.totalDistanceKm} km, ${day.totalTss} TSS`}
+                              aria-label={`${day.rides.map((r) => r.name).join(', ')}: ${formatEs(day.totalDistanceKm, 1)} km, ${day.totalTss} TSS`}
                             >
                               <span>{formatBubbleLabel(day, bubbleMetric)}</span>
                               {day.rides.length > 1 && (
-                                <em className="sv-b-multi-badge">+{day.rides.length}</em>
+                                <em className="sv-multi-badge">+{day.rides.length}</em>
                               )}
                             </button>
 
                             {isHovered && (
                               <div
-                                className={`sv-b-tooltip ${placePopoverLeft ? 'is-left' : 'is-right'} ${placePopoverBelow ? 'is-below' : 'is-above'}`}
+                                className={`sv-tooltip ${placePopoverLeft ? 'is-left' : 'is-right'} ${placePopoverBelow ? 'is-below' : 'is-above'}`}
                                 role="tooltip"
                               >
-                                <div className="sv-b-tip-date">{formatDateBadgeEs(day.dateIso)}</div>
+                                <div className="sv-tip-date">{formatDateBadgeEs(day.dateIso)}</div>
                                 {day.rides.map((ride) => (
-                                  <div key={ride.id} className="sv-b-tip-ride">
+                                  <div key={ride.id} className="sv-tip-ride">
                                     <strong>{ride.name}</strong>
-                                    <span className="mono">
-                                      {ride.summary.distanceKm.toFixed(1)} km ·{' '}
+                                    <span className="tabular-nums">
+                                      {formatEs(ride.summary.distanceKm, 1)} km ·{' '}
                                       {formatDurationHm(ride.summary.movingTimeSec)} · +
-                                      {Math.round(ride.summary.elevationGainM)} m
+                                      {formatEs(ride.summary.elevationGainM)} m
                                     </span>
-                                    <span className="mono sv-b-tip-sub">
+                                    <span className="sv-tip-sub tabular-nums">
                                       {ride.summary.tss ?? 0} TSS
                                       {settings.hasPowerMeter && ride.summary.normalizedPowerW
-                                        ? ` · NP ${Math.round(ride.summary.normalizedPowerW)} W`
+                                        ? ` · NP ${formatEs(ride.summary.normalizedPowerW)} W`
                                         : ride.summary.avgHrBpm
-                                          ? ` · ${Math.round(ride.summary.avgHrBpm)} ppm`
+                                          ? ` · ${formatEs(ride.summary.avgHrBpm)} ppm`
                                           : ''}
                                     </span>
                                   </div>
@@ -622,7 +537,7 @@ function SeasonCalendarView({
                           </div>
                         ) : (
                           <span
-                            className={`sv-b-empty-dot ${day.isFuture ? 'is-future' : ''}`}
+                            className={`sv-empty-dot ${day.isFuture ? 'is-future' : ''}`}
                             aria-hidden="true"
                           />
                         )}
@@ -634,86 +549,83 @@ function SeasonCalendarView({
             })}
           </div>
         </div>
+
+        {selectedDay && selectedDay.rides.length > 0 && (
+          <div className="sv-day-detail" aria-label="Actividades del día seleccionado">
+            <div className="sv-day-detail-head">
+              <strong>{formatDateBadgeEs(selectedDay.dateIso)}</strong>
+              <button
+                type="button"
+                className="sv-day-detail-close"
+                onClick={() => setSelectedDayIso(null)}
+                aria-label="Cerrar detalle del día"
+              >
+                <X size={14} aria-hidden="true" />
+              </button>
+            </div>
+            <ul className="sv-day-detail-list">
+              {selectedDay.rides.map((ride) => (
+                <li key={ride.id} className="sv-day-detail-item">
+                  <span className="sv-day-detail-name">{ride.name}</span>
+                  <span className="sv-day-detail-meta tabular-nums">
+                    {formatEs(ride.summary.distanceKm, 1)} km,{' '}
+                    {formatDurationHm(ride.summary.movingTimeSec)}, {ride.summary.tss ?? 0} TSS
+                  </span>
+                  {onOpenRide && (
+                    <button
+                      type="button"
+                      className="btn sv-day-detail-open"
+                      onClick={() => onOpenRide(ride.id)}
+                    >
+                      Abrir salida
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </section>
 
-      {/* Detalle compacto del día seleccionado (solo al hacer clic) */}
-      {selectedDay && selectedDay.rides.length > 0 && (
-        <section className="sv-b-day-detail panel" aria-label="Actividades del día seleccionado">
-          <div className="sv-b-day-detail-head">
-            <strong>{formatDateBadgeEs(selectedDay.dateIso)}</strong>
-            <button
-              type="button"
-              className="sv-b-day-detail-close"
-              onClick={() => setSelectedDayIso(null)}
-              aria-label="Cerrar detalle del día"
-            >
-              <X size={13} aria-hidden="true" />
-            </button>
-          </div>
-          <ul className="sv-b-day-detail-list">
-            {selectedDay.rides.map((ride) => (
-              <li key={ride.id} className="sv-b-day-detail-item">
-                <span className="sv-b-day-detail-name">{ride.name}</span>
-                <span className="sv-b-day-detail-meta mono tabular-nums">
-                  {ride.summary.distanceKm.toFixed(1)} km · {formatDurationHm(ride.summary.movingTimeSec)} · {ride.summary.tss ?? 0} TSS
-                </span>
-                {onOpenRide && (
-                  <button
-                    type="button"
-                    className="sv-b-day-detail-open"
-                    onClick={() => onOpenRide(ride.id)}
-                  >
-                    Abrir
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {/* Bottom grid: Heatmap + Compact PMC */}
-      <div className="sv-b-bottom-grid">
-        {/* 12-week daily heatmap */}
-        <section className="sv-b-subcard panel" aria-label="Mapa de calor de 12 semanas">
-          <div className="sv-card-header">
-            <div className="sv-card-header-left">
-              <h2 className="sv-card-title">Constancia (12 semanas)</h2>
-            </div>
-            <span className="sv-count-badge mono">{heatmap12w.activeDaysCount} días</span>
+      {/* Bottom grid: 12-week Consistency + PMC Curve */}
+      <div className="sv-bottom-grid" data-r="" style={{ '--i': 4 } as React.CSSProperties}>
+        <section className="sv-sub-col rule-top" aria-label="Constancia de 12 semanas">
+          <div className="sec-head">
+            <h2>Constancia (12 semanas)</h2>
+            <span className="sec-note tabular-nums">{heatmap12w.activeDaysCount} días activos</span>
           </div>
 
-          <div className="sv-b-heatmap-wrap">
-            <div className="sv-b-heatmap-months">
+          <div className="sv-heatmap-wrap">
+            <div className="sv-heatmap-months">
               <span />
               {Array.from({ length: 12 }).map((_, wIdx) => {
                 const marker = heatmap12w.monthMarkers.find((m) => m.weekIndex === wIdx);
                 return (
-                  <span key={wIdx} className="sv-b-month-tag">
+                  <span key={wIdx} className="sv-month-tag">
                     {marker ? marker.label : ''}
                   </span>
                 );
               })}
             </div>
 
-            <div className="sv-b-heatmap-body">
-              <div className="sv-b-heatmap-weekdays">
+            <div className="sv-heatmap-body">
+              <div className="sv-heatmap-weekdays">
                 {WEEKDAY_LETTER.map((l, idx) => (
                   <span key={l + idx}>{idx % 2 === 0 ? l : ''}</span>
                 ))}
               </div>
 
-              <div className="sv-b-heatmap-cells">
+              <div className="sv-heatmap-cells">
                 {Array.from({ length: 12 }).map((_, wIdx) => (
-                  <div key={wIdx} className="sv-b-heatmap-col">
+                  <div key={wIdx} className="sv-heatmap-col">
                     {heatmap12w.days
                       .filter((d) => d.weekIndex === wIdx)
                       .map((cell) => (
                         <button
                           key={cell.dateIso}
                           type="button"
-                          className={`sv-b-heat-cell ${cell.isToday ? 'is-today' : ''} ${cell.isFuture ? 'is-future' : ''}`}
-                          style={{ backgroundColor: getHeatmapColor(cell.intensityLevel) }}
+                          className={`sv-heat-cell ${cell.isToday ? 'is-today' : ''} ${cell.isFuture ? 'is-future' : ''}`}
+                          style={{ background: getCalToken(cell.intensityLevel) }}
                           onMouseEnter={() => setHoveredHeatmapIso(cell.dateIso)}
                           onMouseLeave={() => setHoveredHeatmapIso(null)}
                           aria-label={`${cell.label}: ${cell.ridesCount} salidas, ${cell.tss} TSS`}
@@ -724,139 +636,140 @@ function SeasonCalendarView({
               </div>
             </div>
 
-            <div className="sv-b-heatmap-foot tabular-nums">
+            <div className="sv-heatmap-foot tabular-nums">
               {hoveredHeatCell ? (
                 <span>
-                  <strong>{hoveredHeatCell.label}</strong>
-                  {' · '}
+                  <strong>{hoveredHeatCell.label}</strong> —{' '}
                   {hoveredHeatCell.ridesCount > 0
-                    ? `${hoveredHeatCell.rideNames.join(', ')} (${hoveredHeatCell.distanceKm.toFixed(1)} km · ${hoveredHeatCell.tss} TSS)`
+                    ? `${hoveredHeatCell.rideNames.join(', ')} (${formatEs(hoveredHeatCell.distanceKm, 1)} km, ${hoveredHeatCell.tss} TSS)`
                     : hoveredHeatCell.isFuture
                       ? 'Día próximo'
                       : 'Día de descanso'}
                 </span>
               ) : (
-                <span className="sv-muted">
-                  {heatmap12w.totalRidesCount} salidas en los últimos 84 días
-                </span>
+                <span>{heatmap12w.totalRidesCount} salidas en los últimos 84 días</span>
               )}
             </div>
           </div>
         </section>
 
-        {/* Compact CTL/ATL/TSB Curve */}
-        <section className="sv-b-subcard panel" aria-label="Curva de aptitud, fatiga y forma">
-          <div className="sv-card-header">
-            <h2 className="sv-card-title">Curva CTL / ATL / TSB</h2>
-            <div className="sv-b-pmc-pills mono tabular-nums">
-              <span className="is-cobalt">CTL {activeCompactPmc.ctl.toFixed(1)}</span>
-              <span className="is-crimson">ATL {activeCompactPmc.atl.toFixed(1)}</span>
-              <span className="is-pine">
-                TSB {activeCompactPmc.tsb >= 0 ? '+' : ''}
-                {activeCompactPmc.tsb.toFixed(1)}
+        <section className="sv-sub-col rule-top" aria-label="Curva de aptitud, fatiga y forma">
+          <div className="sec-head">
+            <h2>Curva CTL / ATL / TSB</h2>
+            <div className="sv-pmc-readout tabular-nums">
+              <span>
+                <i style={{ background: 'var(--ink)' }} />
+                CTL {formatEs(activePmc.ctl, 1)}
+              </span>
+              <span>
+                <i style={{ background: 'var(--accent)' }} />
+                ATL {formatEs(activePmc.atl, 1)}
+              </span>
+              <span>
+                <i style={{ background: 'var(--c-speed)' }} />
+                TSB {activePmc.tsb >= 0 ? '+' : ''}
+                {formatEs(activePmc.tsb, 1)}
               </span>
             </div>
           </div>
 
-          <div className="sv-svg-pad">
+          <div className="sv-pmc-wrap">
             <svg
-              viewBox={`0 0 ${PMC_B_W} ${PMC_B_H}`}
-              className="sv-svg"
+              viewBox={`0 0 ${PMC_W} ${PMC_H}`}
+              className="sv-pmc-svg"
               onMouseMove={(e) => {
                 if (pmcDays.length === 0) return;
                 const rect = e.currentTarget.getBoundingClientRect();
                 if (rect.width <= 0) return;
-                const svgX = ((e.clientX - rect.left) / rect.width) * PMC_B_W;
-                const ratio = Math.max(0, Math.min(1, (svgX - PMC_B_PAD_L) / PMC_B_PLOT_W));
-                setHoveredCompactPmcIdx(Math.round(ratio * (pmcDays.length - 1)));
+                const svgX = ((e.clientX - rect.left) / rect.width) * PMC_W;
+                const ratio = Math.max(0, Math.min(1, (svgX - PMC_PAD_L) / PMC_PLOT_W));
+                setHoveredPmcIdx(Math.round(ratio * (pmcDays.length - 1)));
               }}
-              onMouseLeave={() => setHoveredCompactPmcIdx(null)}
+              onMouseLeave={() => setHoveredPmcIdx(null)}
+              role="img"
+              aria-label="Curva de aptitud crónica, fatiga aguda y forma"
             >
-              {[compactPmc.minY, 0, compactPmc.maxY]
+              {[pmcGeometry.minY, 0, pmcGeometry.maxY]
                 .filter((v, idx, arr) => arr.indexOf(v) === idx)
                 .map((val) => {
-                  const y = compactPmc.yOf(val);
+                  const y = pmcGeometry.yOf(val);
                   return (
                     <g key={val}>
                       <line
-                        x1={PMC_B_PAD_L}
+                        x1={PMC_PAD_L}
                         y1={y}
-                        x2={PMC_B_PAD_L + PMC_B_PLOT_W}
+                        x2={PMC_PAD_L + PMC_PLOT_W}
                         y2={y}
-                        stroke={val === 0 ? '#BCC4B6' : '#E8ECE4'}
-                        strokeDasharray={val === 0 ? '3 3' : undefined}
+                        className={val === 0 ? 'sv-pmc-zero' : 'sv-pmc-grid'}
                       />
-                      <text x={PMC_B_PAD_L - 5} y={y + 3} textAnchor="end" className="sv-axis-mono">
+                      <text x={PMC_PAD_L - 6} y={y + 3} textAnchor="end" className="sv-axis-txt">
                         {val}
                       </text>
                     </g>
                   );
                 })}
 
-              {compactPmc.tsbArea && (
-                <path d={compactPmc.tsbArea} fill="rgba(45, 125, 95, 0.12)" />
+              {pmcGeometry.tsbArea && (
+                <path d={pmcGeometry.tsbArea} fill="var(--c-speed)" fillOpacity="0.12" />
               )}
-              <path d={compactPmc.tsbPath} fill="none" stroke="#2D7D5F" strokeWidth="1.5" />
-              <path d={compactPmc.atlPath} fill="none" stroke="#C83E3B" strokeWidth="1.7" />
-              <path d={compactPmc.ctlPath} fill="none" stroke="#1B5E9E" strokeWidth="2.1" />
+              <path d={pmcGeometry.tsbPath} fill="none" stroke="var(--c-speed)" strokeWidth="1.4" />
+              <path d={pmcGeometry.atlPath} fill="none" stroke="var(--accent)" strokeWidth="1.6" />
+              <path d={pmcGeometry.ctlPath} fill="none" stroke="var(--ink)" strokeWidth="2" />
 
               {[0, Math.floor(pmcDays.length / 2), pmcDays.length - 1]
                 .filter((idx) => idx >= 0 && idx < pmcDays.length)
                 .map((idx) => (
                   <text
                     key={idx}
-                    x={compactPmc.xOf(idx)}
-                    y={PMC_B_PAD_T + PMC_B_PLOT_H + 15}
+                    x={pmcGeometry.xOf(idx)}
+                    y={PMC_PAD_T + PMC_PLOT_H + 16}
                     textAnchor={
                       idx === 0 ? 'start' : idx === pmcDays.length - 1 ? 'end' : 'middle'
                     }
-                    className="sv-axis-mono"
+                    className="sv-axis-txt"
                   >
                     {pmcDays[idx].label}
                   </text>
                 ))}
 
-              {hoveredCompactPmcIdx !== null && pmcDays[hoveredCompactPmcIdx] && (
-                <g>
+              {hoveredPmcIdx !== null && pmcDays[hoveredPmcIdx] && (
+                <g pointerEvents="none">
                   <line
-                    x1={compactPmc.xOf(hoveredCompactPmcIdx)}
-                    y1={PMC_B_PAD_T}
-                    x2={compactPmc.xOf(hoveredCompactPmcIdx)}
-                    y2={PMC_B_PAD_T + PMC_B_PLOT_H}
-                    stroke="#14191F"
-                    strokeDasharray="3 3"
-                    opacity="0.55"
+                    x1={pmcGeometry.xOf(hoveredPmcIdx)}
+                    y1={PMC_PAD_T}
+                    x2={pmcGeometry.xOf(hoveredPmcIdx)}
+                    y2={PMC_PAD_T + PMC_PLOT_H}
+                    stroke="var(--accent)"
+                    strokeWidth="1"
                   />
                   <circle
-                    cx={compactPmc.xOf(hoveredCompactPmcIdx)}
-                    cy={compactPmc.yOf(pmcDays[hoveredCompactPmcIdx].ctl)}
+                    cx={pmcGeometry.xOf(hoveredPmcIdx)}
+                    cy={pmcGeometry.yOf(pmcDays[hoveredPmcIdx].ctl)}
                     r="3.2"
-                    fill="#1B5E9E"
+                    fill="var(--ink)"
                   />
                   <circle
-                    cx={compactPmc.xOf(hoveredCompactPmcIdx)}
-                    cy={compactPmc.yOf(pmcDays[hoveredCompactPmcIdx].atl)}
+                    cx={pmcGeometry.xOf(hoveredPmcIdx)}
+                    cy={pmcGeometry.yOf(pmcDays[hoveredPmcIdx].atl)}
                     r="3.2"
-                    fill="#C83E3B"
+                    fill="var(--accent)"
                   />
                   <circle
-                    cx={compactPmc.xOf(hoveredCompactPmcIdx)}
-                    cy={compactPmc.yOf(pmcDays[hoveredCompactPmcIdx].tsb)}
+                    cx={pmcGeometry.xOf(hoveredPmcIdx)}
+                    cy={pmcGeometry.yOf(pmcDays[hoveredPmcIdx].tsb)}
                     r="3.2"
-                    fill="#2D7D5F"
+                    fill="var(--c-speed)"
                   />
                 </g>
               )}
             </svg>
           </div>
 
-          <div className="sv-b-pmc-foot mono">
-            <span>{activeCompactPmc.label}</span>
-            <span>·</span>
+          <div className="sv-pmc-foot tabular-nums">
+            <span>{activePmc.fullDateLabel}</span>
             <span>{dataset.formZone.label}</span>
           </div>
         </section>
-
       </div>
     </div>
   );

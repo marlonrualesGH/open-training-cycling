@@ -2,21 +2,21 @@
   position: fixed;
   inset: 0;
   z-index: 1000;
-  background-color: rgba(20, 25, 31, 0.42);
+  background: var(--backdrop);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: var(--space-4);
+  padding: 16px;
 }
 
 .strava-modal {
   width: 100%;
   max-width: 720px;
   max-height: min(88vh, 780px);
-  background-color: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-modal);
+  background: var(--bg-elevated);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-overlay);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -26,26 +26,25 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid var(--border-hairline);
-  background-color: var(--bg-panel);
+  gap: 12px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--rule);
 }
 
 .strava-modal-title-group {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 12px;
   min-width: 0;
 }
 
 .strava-brand-badge {
   width: 34px;
   height: 34px;
-  border-radius: var(--radius-md);
-  background-color: var(--bg-subtle);
-  color: var(--text-primary);
-  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+  color: var(--ink);
+  border: 1px solid var(--rule);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -54,54 +53,51 @@
 
 .strava-modal-title {
   font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
+  font-weight: 600;
+  color: var(--ink);
   line-height: 1.25;
 }
 
 .strava-modal-subtitle {
-  font-size: 12.5px;
-  color: var(--text-secondary);
+  font-size: 13px;
+  color: var(--ink-2);
   margin-top: 2px;
 }
 
 .strava-close-btn {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  border: 1px solid transparent;
-  color: var(--text-secondary);
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius);
+  color: var(--ink-2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
 }
 
 .strava-close-btn:hover {
-  background-color: var(--bg-subtle);
-  border-color: var(--border-hairline);
-  color: var(--text-primary);
+  background: var(--bg-subtle);
+  color: var(--ink);
 }
 
 .strava-modal-body {
-  padding: var(--space-5);
+  padding: 18px 22px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: 16px;
   flex: 1;
 }
 
 .strava-alert {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border-radius: var(--radius-md);
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
   font-size: 13px;
   line-height: 1.45;
-  border: 1px solid var(--border-hairline);
+  border: 1px solid var(--rule);
 }
 
 .strava-alert-icon {
@@ -110,28 +106,28 @@
 }
 
 .strava-alert-error {
-  background-color: var(--accent-crimson-soft);
-  border-color: rgba(200, 62, 59, 0.28);
-  color: #8E2523;
+  background: var(--status-risk-bg);
+  border-color: var(--status-risk);
+  color: var(--status-risk);
 }
 
 .strava-alert-success {
-  background-color: var(--accent-pine-soft);
-  border-color: rgba(45, 125, 95, 0.28);
-  color: #1F5B44;
+  background: var(--status-ok-bg);
+  border-color: var(--status-ok);
+  color: var(--status-ok);
 }
 
 .strava-alert-info {
-  background-color: var(--bg-subtle);
-  border-color: var(--border-hairline);
-  color: var(--text-secondary);
+  background: var(--bg-subtle);
+  border-color: var(--rule);
+  color: var(--ink-2);
 }
 
 .strava-guide-box {
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
+  background: var(--bg-subtle);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 14px 16px;
 }
 
 .strava-guide-title {
@@ -139,9 +135,9 @@
   align-items: center;
   gap: 6px;
   font-size: 13px;
-  font-weight: 700;
-  color: var(--text-primary);
-  margin-bottom: var(--space-2);
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 8px;
 }
 
 .strava-guide-steps {
@@ -151,64 +147,67 @@
   flex-direction: column;
   gap: 6px;
   font-size: 13px;
-  color: var(--text-secondary);
+  color: var(--ink-2);
 }
 
 .strava-guide-steps strong {
-  color: var(--text-primary);
+  color: var(--ink);
   font-weight: 600;
+}
+
+.strava-guide-steps a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .strava-inline-code {
   font-family: var(--font-mono);
   font-size: 12px;
-  background-color: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
   padding: 1px 5px;
-  color: var(--text-primary);
+  color: var(--ink);
 }
 
 .strava-mode-tabs {
   display: inline-flex;
-  padding: 3px;
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
   align-self: flex-start;
   gap: 2px;
 }
 
 .strava-mode-tab {
-  height: 30px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 2px;
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  transition: background-color 120ms ease, color 120ms ease;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
 .strava-mode-tab:hover {
-  color: var(--text-primary);
+  color: var(--ink);
 }
 
 .strava-mode-tab.is-active {
-  background-color: var(--bg-panel);
-  color: var(--text-primary);
-  box-shadow: 0 1px 2px rgba(20, 25, 31, 0.06);
+  background: var(--ink);
+  color: var(--bg);
 }
 
 .strava-form {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: 12px;
 }
 
 .strava-form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 12px;
 }
 
 .strava-field {
@@ -219,143 +218,149 @@
 
 .strava-field-label {
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-weight: 500;
+  color: var(--ink);
 }
 
 .strava-input {
   width: 100%;
-  height: 36px;
+  height: 34px;
   padding: 0 10px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-strong);
-  background-color: var(--bg-panel);
-  color: var(--text-primary);
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  color: var(--ink);
   font-size: 13px;
-  transition: border-color 120ms ease, box-shadow 120ms ease;
 }
 
 .strava-input::placeholder {
-  color: var(--text-muted);
+  color: var(--ink-3);
 }
 
 .strava-input:focus {
   outline: none;
-  border-color: var(--ui-ink);
-  box-shadow: var(--focus-ring);
+  border-color: var(--ink);
 }
 
 .strava-field-hint {
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--ink-3);
 }
 
 .strava-form-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 12px;
   flex-wrap: wrap;
-  padding-top: var(--space-1);
+  padding-top: 4px;
+}
+
+.btn-strava {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
+}
+
+.btn-strava:hover:not(:disabled) {
+  opacity: 0.88;
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
 .strava-status-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-subtle);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
   flex-wrap: wrap;
 }
 
 .strava-athlete-info {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   min-width: 0;
 }
 
 .strava-status-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background-color: var(--accent-pine);
+  background: var(--status-ok);
   flex-shrink: 0;
 }
 
 .strava-athlete-name {
   font-size: 13.5px;
-  font-weight: 700;
-  color: var(--text-primary);
+  font-weight: 600;
+  color: var(--ink);
 }
 
 .strava-token-tag {
   font-size: 11.5px;
-  font-weight: 600;
   padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background-color: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-  color: var(--text-secondary);
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  color: var(--ink-2);
 }
 
 .strava-status-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
 }
 
 .strava-list-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: 12px;
   flex-wrap: wrap;
 }
 
 .strava-list-count {
   font-size: 12.5px;
-  color: var(--text-secondary);
+  color: var(--ink-2);
 }
 
 .strava-select-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
 }
 
 .strava-text-btn {
   font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-primary);
+  font-weight: 500;
+  color: var(--ink);
   padding: 2px 6px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius);
 }
 
 .strava-text-btn:hover:not(:disabled) {
-  background-color: var(--bg-subtle);
+  background: var(--bg-subtle);
 }
 
 .strava-activity-list {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-  overflow: hidden;
+  border-top: 1px solid var(--rule-strong);
+  border-bottom: 1px solid var(--rule);
 }
 
 .strava-activity-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border-hairline);
-  background-color: var(--bg-panel);
+  gap: 12px;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--rule);
   cursor: pointer;
-  transition: background-color 120ms ease;
 }
 
 .strava-activity-row:last-child {
@@ -363,29 +368,24 @@
 }
 
 .strava-activity-row:hover:not(.is-imported) {
-  background-color: var(--bg-subtle);
+  background: var(--bg-subtle);
 }
 
 .strava-activity-row.is-selected {
-  background-color: var(--ui-surface-selected);
+  background: var(--bg-subtle);
 }
 
 .strava-activity-row.is-imported {
-  background-color: var(--bg-canvas);
   cursor: default;
-  opacity: 0.78;
+  opacity: 0.55;
 }
 
 .strava-checkbox {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--ui-ink);
+  width: 15px;
+  height: 15px;
+  accent-color: var(--ink);
   cursor: pointer;
   flex-shrink: 0;
-}
-
-.strava-activity-row.is-imported .strava-checkbox {
-  cursor: default;
 }
 
 .strava-activity-main {
@@ -396,63 +396,49 @@
 .strava-activity-top {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .strava-activity-name {
   font-size: 13.5px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--ink);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.strava-type-pill {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: var(--radius-pill);
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  color: var(--text-secondary);
-  flex-shrink: 0;
-}
-
+.strava-type-pill,
 .strava-imported-pill {
   font-size: 11px;
-  font-weight: 600;
-  padding: 1px 7px;
-  border-radius: var(--radius-pill);
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  color: var(--text-secondary);
+  padding: 1px 6px;
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+  border: 1px solid var(--rule);
+  color: var(--ink-2);
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  flex-shrink: 0;
 }
 
 .strava-activity-meta {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 10px;
   margin-top: 3px;
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--ink-2);
   flex-wrap: wrap;
 }
 
 .strava-activity-metrics {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: 12px;
   flex-shrink: 0;
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
   font-size: 12.5px;
-  color: var(--text-primary);
+  color: var(--ink);
 }
 
 .strava-metric-item {
@@ -463,41 +449,40 @@
 }
 
 .strava-metric-muted {
-  color: var(--text-secondary);
+  color: var(--ink-2);
 }
 
 .strava-empty-state {
-  padding: var(--space-6) var(--space-4);
+  padding: 28px 16px;
   text-align: center;
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
+  border: 1px dashed var(--rule);
+  border-radius: var(--radius);
+  color: var(--ink-2);
   font-size: 13px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
 }
 
 .strava-modal-footer {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-5);
-  border-top: 1px solid var(--border-hairline);
-  background-color: var(--bg-canvas);
+  gap: 12px;
+  padding: 12px 22px;
+  border-top: 1px solid var(--rule);
 }
 
 .strava-footer-note {
   font-size: 12px;
-  color: var(--text-secondary);
+  color: var(--ink-3);
 }
 
 .strava-footer-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 8px;
   margin-left: auto;
 }
 
@@ -516,14 +501,14 @@
 
 @media (max-width: 640px) {
   .strava-modal-backdrop {
-    padding: var(--space-2);
+    padding: 8px;
   }
 
   .strava-modal-header,
   .strava-modal-body,
   .strava-modal-footer {
-    padding-left: var(--space-3);
-    padding-right: var(--space-3);
+    padding-left: 16px;
+    padding-right: 16px;
   }
 
   .strava-form-grid {
@@ -537,7 +522,7 @@
 
   .strava-activity-metrics {
     width: 100%;
-    padding-left: 28px;
-    gap: var(--space-2);
+    padding-left: 27px;
+    gap: 8px;
   }
 }

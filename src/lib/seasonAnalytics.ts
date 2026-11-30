@@ -194,40 +194,40 @@ export const FORM_ZONES: FormZoneInfo[] = [
     id: 'risk',
     label: 'Riesgo',
     rangeText: '< -30',
-    color: '#C83E3B',
-    tint: 'rgba(200, 62, 59, 0.12)',
+    color: 'var(--status-risk)',
+    tint: 'var(--status-risk-bg)',
     shortNote: 'Fatiga acumulada alta. Prioriza rodaje suave o descanso.',
   },
   {
     id: 'optimal',
     label: 'Óptimo',
     rangeText: '-30 a -10',
-    color: '#2D7D5F',
-    tint: 'rgba(45, 125, 95, 0.12)',
+    color: 'var(--status-ok)',
+    tint: 'var(--status-ok-bg)',
     shortNote: 'Zona productiva de carga: estímulo eficaz sin sobreentrenar.',
   },
   {
     id: 'grey',
     label: 'Zona gris',
     rangeText: '-10 a +5',
-    color: '#5A646E',
-    tint: 'rgba(90, 100, 110, 0.12)',
+    color: 'var(--ink-2)',
+    tint: 'color-mix(in oklch, var(--ink-2) 12%, transparent)',
     shortNote: 'Equilibrio neutro entre carga reciente y frescura.',
   },
   {
     id: 'fresh',
     label: 'Fresco',
     rangeText: '+5 a +25',
-    color: '#1B5E9E',
-    tint: 'rgba(27, 94, 158, 0.12)',
+    color: 'var(--c-speed)',
+    tint: 'color-mix(in oklch, var(--c-speed) 14%, transparent)',
     shortNote: 'Buena recuperación y piernas listas para esfuerzos clave.',
   },
   {
     id: 'transition',
     label: 'Transición',
     rangeText: '> +25',
-    color: '#C97A16',
-    tint: 'rgba(201, 122, 22, 0.12)',
+    color: 'var(--status-warn)',
+    tint: 'var(--status-warn-bg)',
     shortNote: 'Descarga prolongada. Retoma volumen gradualmente.',
   },
 ];
@@ -530,9 +530,9 @@ function computeTerrainDistribution(rides: Ride[]): TerrainBucket[] {
     criteria: string;
     color: string;
   }> = [
-    { id: 'flat', label: 'Llano', criteria: '< 7 m/km', color: '#2D7D5F' },
-    { id: 'rolling', label: 'Ondulado', criteria: '7–13 m/km', color: '#1B5E9E' },
-    { id: 'mountain', label: 'Montaña', criteria: '≥ 13 m/km', color: '#C97A16' },
+    { id: 'flat', label: 'Llano', criteria: '< 7 m/km', color: 'var(--c-cad)' },
+    { id: 'rolling', label: 'Ondulado', criteria: '7–13 m/km', color: 'var(--c-speed)' },
+    { id: 'mountain', label: 'Montaña', criteria: '≥ 13 m/km', color: 'var(--accent)' },
   ];
 
   return defs.map((d) => ({

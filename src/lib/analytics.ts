@@ -537,48 +537,48 @@ export function computeSplits(points: TrackPoint[], splitKm = 5): RideSplit[] {
 
 const HR_PRESETS: Record<Exclude<HrZoneMethod, 'custom'>, ZoneDefinition[]> = {
   karvonen: [
-    { zone: 'Z1', name: 'Recuperación', minPct: 0, maxPct: 60, color: '#86909A' },
-    { zone: 'Z2', name: 'Aeróbico base', minPct: 60, maxPct: 70, color: '#1B5E9E' },
-    { zone: 'Z3', name: 'Tempo aeróbico', minPct: 70, maxPct: 80, color: '#2D7D5F' },
-    { zone: 'Z4', name: 'Umbral anaeróbico', minPct: 80, maxPct: 90, color: '#C97A16' },
-    { zone: 'Z5', name: 'Máximo', minPct: 90, maxPct: 100, color: '#C83E3B' },
+    { zone: 'Z1', name: 'Recuperación', minPct: 0, maxPct: 60, color: 'var(--h1)' },
+    { zone: 'Z2', name: 'Aeróbico base', minPct: 60, maxPct: 70, color: 'var(--h2)' },
+    { zone: 'Z3', name: 'Tempo aeróbico', minPct: 70, maxPct: 80, color: 'var(--h3)' },
+    { zone: 'Z4', name: 'Umbral anaeróbico', minPct: 80, maxPct: 90, color: 'var(--h4)' },
+    { zone: 'Z5', name: 'Máximo', minPct: 90, maxPct: 100, color: 'var(--h5)' },
   ],
   max_hr: [
-    { zone: 'Z1', name: 'Recuperación', minPct: 0, maxPct: 60, color: '#86909A' },
-    { zone: 'Z2', name: 'Aeróbico base', minPct: 60, maxPct: 70, color: '#1B5E9E' },
-    { zone: 'Z3', name: 'Tempo', minPct: 70, maxPct: 80, color: '#2D7D5F' },
-    { zone: 'Z4', name: 'Umbral', minPct: 80, maxPct: 90, color: '#C97A16' },
-    { zone: 'Z5', name: 'VO2 máx.', minPct: 90, maxPct: 100, color: '#C83E3B' },
+    { zone: 'Z1', name: 'Recuperación', minPct: 0, maxPct: 60, color: 'var(--h1)' },
+    { zone: 'Z2', name: 'Aeróbico base', minPct: 60, maxPct: 70, color: 'var(--h2)' },
+    { zone: 'Z3', name: 'Tempo', minPct: 70, maxPct: 80, color: 'var(--h3)' },
+    { zone: 'Z4', name: 'Umbral', minPct: 80, maxPct: 90, color: 'var(--h4)' },
+    { zone: 'Z5', name: 'VO2 máx.', minPct: 90, maxPct: 100, color: 'var(--h5)' },
   ],
   friel_lthr: [
-    { zone: 'Z1', name: 'Recuperación', minPct: 0, maxPct: 81, color: '#86909A' },
-    { zone: 'Z2', name: 'Resistencia aeróbica', minPct: 81, maxPct: 89, color: '#1B5E9E' },
-    { zone: 'Z3', name: 'Tempo', minPct: 90, maxPct: 93, color: '#2D7D5F' },
-    { zone: 'Z4', name: 'Sub-umbral', minPct: 94, maxPct: 99, color: '#C97A16' },
-    { zone: 'Z5a', name: 'Super-umbral', minPct: 100, maxPct: 102, color: '#E05A2B' },
-    { zone: 'Z5b', name: 'Capacidad aeróbica', minPct: 103, maxPct: 106, color: '#C83E3B' },
-    { zone: 'Z5c', name: 'Anaeróbico', minPct: 106, maxPct: 120, color: '#7A2848' },
+    { zone: 'Z1', name: 'Recuperación', minPct: 0, maxPct: 81, color: 'var(--h1)' },
+    { zone: 'Z2', name: 'Resistencia aeróbica', minPct: 81, maxPct: 89, color: 'var(--h2)' },
+    { zone: 'Z3', name: 'Tempo', minPct: 90, maxPct: 93, color: 'var(--h3)' },
+    { zone: 'Z4', name: 'Sub-umbral', minPct: 94, maxPct: 99, color: 'var(--h4)' },
+    { zone: 'Z5a', name: 'Super-umbral', minPct: 100, maxPct: 102, color: 'var(--h5)' },
+    { zone: 'Z5b', name: 'Capacidad aeróbica', minPct: 103, maxPct: 106, color: 'var(--h6)' },
+    { zone: 'Z5c', name: 'Anaeróbico', minPct: 106, maxPct: 120, color: 'var(--h7)' },
   ],
   seiler_3: [
-    { zone: 'Z1', name: 'Baja intensidad (LT1)', minPct: 0, maxPct: 77, color: '#1B5E9E' },
-    { zone: 'Z2', name: 'Umbral / Tempo', minPct: 77, maxPct: 87, color: '#C97A16' },
-    { zone: 'Z3', name: 'Alta intensidad (VO2)', minPct: 87, maxPct: 100, color: '#C83E3B' },
+    { zone: 'Z1', name: 'Baja intensidad (LT1)', minPct: 0, maxPct: 77, color: 'var(--h2)' },
+    { zone: 'Z2', name: 'Umbral / Tempo', minPct: 77, maxPct: 87, color: 'var(--h4)' },
+    { zone: 'Z3', name: 'Alta intensidad (VO2)', minPct: 87, maxPct: 100, color: 'var(--h6)' },
   ],
 };
 
 const POWER_PRESETS: Record<Exclude<PowerZoneMethod, 'custom'>, ZoneDefinition[]> = {
   coggan_6: [
-    { zone: 'Z1', name: 'Recuperación activa', minPct: 0, maxPct: 56, color: '#86909A' },
-    { zone: 'Z2', name: 'Resistencia', minPct: 56, maxPct: 75, color: '#1B5E9E' },
-    { zone: 'Z3', name: 'Tempo', minPct: 76, maxPct: 90, color: '#2D7D5F' },
-    { zone: 'Z4', name: 'Umbral (FTP)', minPct: 91, maxPct: 105, color: '#C97A16' },
-    { zone: 'Z5', name: 'VO2 máx.', minPct: 106, maxPct: 120, color: '#E05A2B' },
-    { zone: 'Z6', name: 'Anaeróbico / Neuromuscular', minPct: 121, maxPct: 200, color: '#C83E3B' },
+    { zone: 'Z1', name: 'Recuperación activa', minPct: 0, maxPct: 56, color: 'var(--z1)' },
+    { zone: 'Z2', name: 'Resistencia', minPct: 56, maxPct: 75, color: 'var(--z2)' },
+    { zone: 'Z3', name: 'Tempo', minPct: 76, maxPct: 90, color: 'var(--z3)' },
+    { zone: 'Z4', name: 'Umbral (FTP)', minPct: 91, maxPct: 105, color: 'var(--z4)' },
+    { zone: 'Z5', name: 'VO2 máx.', minPct: 106, maxPct: 120, color: 'var(--z5)' },
+    { zone: 'Z6', name: 'Anaeróbico / Neuromuscular', minPct: 121, maxPct: 200, color: 'var(--z6)' },
   ],
   seiler_3: [
-    { zone: 'Z1', name: 'Baja intensidad (LT1)', minPct: 0, maxPct: 75, color: '#1B5E9E' },
-    { zone: 'Z2', name: 'Umbral / Tempo', minPct: 75, maxPct: 95, color: '#C97A16' },
-    { zone: 'Z3', name: 'Alta intensidad (VO2+)', minPct: 95, maxPct: 200, color: '#C83E3B' },
+    { zone: 'Z1', name: 'Baja intensidad (LT1)', minPct: 0, maxPct: 75, color: 'var(--z2)' },
+    { zone: 'Z2', name: 'Umbral / Tempo', minPct: 75, maxPct: 95, color: 'var(--z4)' },
+    { zone: 'Z3', name: 'Alta intensidad (VO2+)', minPct: 95, maxPct: 200, color: 'var(--z6)' },
   ],
 };
 
@@ -803,14 +803,16 @@ export function computeHrZones(
 }
 
 /**
- * Computes best mean maximal power efforts (5 s, 1 min, 5 min, 20 min) in watts and W/kg.
+ * Computes best mean maximal power efforts (5 s, 30 s, 1 min, 5 min, 20 min, 60 min) in watts and W/kg.
  */
 export function computePeakEfforts(points: TrackPoint[], weightKg: number): PeakEffort[] {
   const targets = [
     { label: '5 s', durationSec: 5 },
+    { label: '30 s', durationSec: 30 },
     { label: '1 min', durationSec: 60 },
     { label: '5 min', durationSec: 300 },
     { label: '20 min', durationSec: 1200 },
+    { label: '60 min', durationSec: 3600 },
   ];
 
   const watts1Hz = build1HzSeries(points, (p) => p.powerW);

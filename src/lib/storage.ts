@@ -159,7 +159,7 @@ function sanitizeZones(rawZones: unknown): ZoneDefinition[] | undefined {
       name: z.name.trim() || `Zona ${cleaned.length + 1}`,
       minPct,
       maxPct,
-      color: typeof z.color === 'string' && z.color.trim() ? z.color : '#1B5E9E',
+      color: typeof z.color === 'string' && z.color.trim() ? z.color : 'var(--z2)',
     });
   }
   return cleaned.length > 0 ? cleaned : undefined;

@@ -2,82 +2,207 @@
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
-/* Framing adjustments for RouteMap inside the redesigned Bento cockpit (without editing RouteMap.tsx) */
-.etapa-hero-grid > * {
-  min-width: 0;
+.etapa-file-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
-.etapa-hero-grid .route-map {
-  min-height: 390px;
+.etapa-upload-banner {
+  border-bottom: 1px solid var(--status-risk);
+  background: var(--status-risk-bg);
+  color: var(--status-risk);
 }
 
-.etapa-hero-grid .route-map-header {
-  padding: 10px 14px;
-}
-
-.etapa-hero-grid .route-map-canvas-wrap {
-  min-height: 298px;
-}
-
-.etapa-hero-grid .route-map-footer {
-  padding: 8px 14px;
-}
-
-.etapa-detail-grid > * {
-  min-width: 0;
-}
-
-.etapa-empty-stage {
-  padding: var(--space-8) var(--space-5);
+.etapa-upload-banner-inner {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 12px;
-  min-height: 340px;
+  gap: 10px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  font-size: 13px;
 }
 
-.etapa-empty-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
+.etapa-upload-banner-icon {
+  flex-shrink: 0;
+}
+
+.etapa-upload-banner-msg {
+  flex: 1;
+  min-width: 0;
+}
+
+.etapa-upload-banner-close {
+  color: var(--status-risk);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--accent-cobalt);
+  padding: 4px;
+  border-radius: var(--radius);
+}
+
+.etapa-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.etapa-ride-stage {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Swiss 12-column grid for Salida */
+.etapa-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  column-gap: 40px;
+}
+
+.etapa-grid > div {
+  min-width: 0;
+}
+
+.s-map {
+  grid-column: span 5;
+}
+
+.s-tl {
+  grid-column: span 7;
+}
+
+.s-climbs {
+  grid-column: span 7;
+}
+
+.s-zones {
+  grid-column: span 5;
+}
+
+.s-zones-wide {
+  grid-column: 1 / -1;
+}
+
+.s-splits {
+  grid-column: span 8;
+}
+
+.s-side {
+  grid-column: span 4;
+}
+
+.s-side-wide {
+  grid-column: 1 / -1;
+}
+
+.etapa-footer {
+  margin-top: 28px;
+  padding: 24px 0 44px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  color: var(--ink-3);
+  font-size: 12px;
+}
+
+/* Empty stage */
+.etapa-empty-stage {
+  padding: 96px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 480px;
+}
+
+.etapa-empty-icon {
+  color: var(--ink);
+  margin-bottom: 4px;
 }
 
 .etapa-empty-stage h2 {
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-primary);
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
 }
 
 .etapa-empty-stage p {
-  max-width: 420px;
-  font-size: 13px;
-  color: var(--text-secondary);
+  font-size: 14px;
+  color: var(--ink-2);
+  line-height: 1.55;
 }
 
 .etapa-empty-actions {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 10px;
   flex-wrap: wrap;
-  margin-top: 4px;
+  margin-top: 6px;
 }
 
-@media (max-width: 1180px) {
-  .etapa-hero-grid .route-map {
-    min-height: 340px;
+/* Global file drop curtain */
+.etapa-drop-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: var(--backdrop);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+}
+
+.etapa-drop-box {
+  background: var(--bg-elevated);
+  border: 1.5px dashed var(--accent);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-overlay);
+  padding: 28px 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--ink);
+}
+
+.etapa-drop-box strong {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.etapa-drop-box span {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 1100px) {
+  .etapa-grid {
+    grid-template-columns: minmax(0, 1fr);
+    column-gap: 0;
   }
 
-  .etapa-hero-grid .route-map-canvas-wrap {
-    min-height: 256px;
+  .s-map,
+  .s-tl,
+  .s-climbs,
+  .s-zones,
+  .s-zones-wide,
+  .s-splits,
+  .s-side,
+  .s-side-wide {
+    grid-column: 1 / -1;
   }
 }
