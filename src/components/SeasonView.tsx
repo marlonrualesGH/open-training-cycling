@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Calendar, CalendarDays, Flame, Mountain, Route } from 'lucide-react';
+import { Calendar, CalendarDays, Flame, Mountain, Route, X } from 'lucide-react';
 import {
   computeSeasonDataset,
   FORM_ZONES,
@@ -16,6 +16,7 @@ import './SeasonView.css';
 interface SeasonViewProps {
   rides: Ride[];
   settings: AthleteSettings;
+  onOpenRide?: (rideId: string) => void;
 }
 
 const RANGE_OPTIONS: Array<{ id: SeasonRange; label: string }> = [
@@ -221,7 +222,7 @@ function SeasonFormHero({ dataset }: { dataset: SeasonDataset }) {
    Main View
    ============================================================================ */
 
-export function SeasonView({ rides, settings }: SeasonViewProps) {
+export function SeasonView({ rides, settings, onOpenRide }: SeasonViewProps) {
   const [range, setRange] = useState<SeasonRange>('12w');
 
   const dataset = useMemo(
@@ -275,7 +276,7 @@ export function SeasonView({ rides, settings }: SeasonViewProps) {
           </p>
         </section>
       ) : (
-        <SeasonCalendarView dataset={dataset} settings={settings} />
+        <SeasonCalendarView dataset={dataset} settings={settings} onOpenRide={onOpenRide} />
       )}
     </div>
   );
@@ -297,11 +298,15 @@ const PMC_B_PLOT_H = PMC_B_H - PMC_B_PAD_T - PMC_B_PAD_B;
 function SeasonCalendarView({
   dataset,
   settings,
+  onOpenRide,
 }: {
   dataset: SeasonDataset;
   settings: AthleteSettings;
+  onOpenRide?: (rideId: string) => void;
 }) {
   const [bubbleMetric, setBubbleMetric] = useState<BubbleMetric>('duration');
+  // Día seleccionado por clic: muestra el detalle compacto debajo del calendario.
+  const [selectedDayIso, setSelectedDayIso] = useState<string | null>(null);
   const [hoveredDay, setHoveredDay] = useState<{
     day: TrainingLogDay;
     weekIdx: number;
@@ -327,6 +332,15 @@ function SeasonCalendarView({
     }
     return maxVal;
   }, [weeksDesc, bubbleMetric]);
+
+  const selectedDay = useMemo(() => {
+    if (!selectedDayIso) return null;
+    for (const w of weeksDesc) {
+      const found = w.days.find((d) => d.dateIso === selectedDayIso);
+      if (found) return found;
+    }
+    return null;
+  }, [selectedDayIso, weeksDesc]);
 
   const hoveredHeatCell = useMemo(() => {
     if (!hoveredHeatmapIso) return null;
@@ -561,6 +575,12 @@ function SeasonCalendarView({
                                 backgroundColor: getIntensityColor(day.intensityLevel),
                                 color: getIntensityTextColor(day.intensityLevel),
                               }}
+                              onClick={() =>
+                                setSelectedDayIso((prev) =>
+                                  prev === day.dateIso ? null : day.dateIso,
+                                )
+                              }
+                              aria-pressed={selectedDayIso === day.dateIso}
                               onMouseEnter={() => setHoveredDay({ day, weekIdx })}
                               onMouseLeave={() => setHoveredDay(null)}
                               onFocus={() => setHoveredDay({ day, weekIdx })}
@@ -616,7 +636,43 @@ function SeasonCalendarView({
         </div>
       </section>
 
-      {/* Bottom 3-column grid: Heatmap + Compact PMC + Terrain */}
+      {/* Detalle compacto del día seleccionado (solo al hacer clic) */}
+      {selectedDay && selectedDay.rides.length > 0 && (
+        <section className="sv-b-day-detail panel" aria-label="Actividades del día seleccionado">
+          <div className="sv-b-day-detail-head">
+            <strong>{formatDateBadgeEs(selectedDay.dateIso)}</strong>
+            <button
+              type="button"
+              className="sv-b-day-detail-close"
+              onClick={() => setSelectedDayIso(null)}
+              aria-label="Cerrar detalle del día"
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
+          </div>
+          <ul className="sv-b-day-detail-list">
+            {selectedDay.rides.map((ride) => (
+              <li key={ride.id} className="sv-b-day-detail-item">
+                <span className="sv-b-day-detail-name">{ride.name}</span>
+                <span className="sv-b-day-detail-meta mono tabular-nums">
+                  {ride.summary.distanceKm.toFixed(1)} km · {formatDurationHm(ride.summary.movingTimeSec)} · {ride.summary.tss ?? 0} TSS
+                </span>
+                {onOpenRide && (
+                  <button
+                    type="button"
+                    className="sv-b-day-detail-open"
+                    onClick={() => onOpenRide(ride.id)}
+                  >
+                    Abrir
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* Bottom grid: Heatmap + Compact PMC */}
       <div className="sv-b-bottom-grid">
         {/* 12-week daily heatmap */}
         <section className="sv-b-subcard panel" aria-label="Mapa de calor de 12 semanas">
