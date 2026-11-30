@@ -9,7 +9,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
-  padding: 8px var(--space-3);
+  padding: 10px 14px;
   border-bottom: 1px solid var(--border-hairline);
   flex-wrap: wrap;
 }
@@ -48,7 +48,7 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--text-secondary);
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
 
 .telemetry-toggle-pill:hover:not(:disabled) {
@@ -63,9 +63,9 @@
 }
 
 .telemetry-readout-bar {
-  min-height: 30px;
-  padding: 4px var(--space-3);
-  background-color: var(--bg-subtle);
+  min-height: 32px;
+  padding: 5px 14px;
+  background-color: #F6F8F4;
   border-bottom: 1px solid var(--border-hairline);
   display: flex;
   align-items: center;
@@ -115,7 +115,8 @@
 }
 
 .telemetry-svg-wrap {
-  padding: var(--space-2) var(--space-3);
+  position: relative;
+  padding: 10px 14px;
   flex: 1;
   display: flex;
   align-items: center;
@@ -125,7 +126,7 @@
 .telemetry-svg {
   width: 100%;
   height: auto;
-  max-height: 252px;
+  max-height: 294px;
   display: block;
   cursor: crosshair;
 }
@@ -136,9 +137,89 @@
   fill: #86909A;
 }
 
+.telemetry-highlight-label {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 700;
+  fill: #9E5C0A;
+}
+
+/* Floating precision tooltip */
+.telemetry-floating-tooltip {
+  position: absolute;
+  top: 16px;
+  transform: translateX(12px);
+  min-width: 128px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-floating);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.telemetry-floating-tooltip.is-flipped {
+  transform: translateX(calc(-100% - 12px));
+}
+
+.telemetry-tooltip-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border-hairline);
+}
+
+.telemetry-tooltip-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.telemetry-tooltip-rows > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.telemetry-tooltip-rows em {
+  font-style: normal;
+  font-family: var(--font-sans);
+  color: var(--text-secondary);
+}
+
+.telemetry-tooltip-rows strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.telemetry-tooltip-rows strong.is-power {
+  color: var(--accent-cobalt);
+}
+
+.telemetry-tooltip-rows strong.is-hr {
+  color: var(--accent-crimson);
+}
+
 .telemetry-chart-empty {
   padding: var(--space-8) var(--space-4);
   text-align: center;
   font-size: 12.5px;
   color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+  .telemetry-floating-tooltip {
+    display: none;
+  }
 }

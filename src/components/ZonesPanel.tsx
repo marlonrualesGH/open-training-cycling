@@ -76,6 +76,16 @@ export function ZonesPanel({ ride, settings }: ZonesPanelProps) {
     [buckets],
   );
 
+  const dominantBucket = useMemo(() => {
+    if (buckets.length === 0) return undefined;
+    return [...buckets].sort((a, b) => b.pct - a.pct).find((b) => b.pct > 0);
+  }, [buckets]);
+
+  const nonZeroBuckets = useMemo(
+    () => buckets.filter((b) => b.pct > 0),
+    [buckets],
+  );
+
   const powerMethodLabel = getPowerZoneMethodLabel(settings.powerZoneMethod);
 
   return (
@@ -124,45 +134,78 @@ export function ZonesPanel({ ride, settings }: ZonesPanelProps) {
             : 'Esta salida no contiene datos de frecuencia cardíaca para calcular zonas.'}
         </div>
       ) : (
-        <div className="zones-list">
-          {buckets.map((bucket) => {
-            const barWidthPct = bucket.pct > 0 ? Math.max(2, (bucket.pct / maxPct) * 100) : 0;
-            return (
-              <div key={bucket.zone} className="zone-row">
-                <div className="zone-meta">
-                  <span
-                    className="zone-code mono"
-                    style={{
-                      borderColor: bucket.color,
-                      color: bucket.color,
-                    }}
-                  >
-                    {bucket.zone}
-                  </span>
-                  <div className="zone-label-wrap">
-                    <span className="zone-name">{bucket.name}</span>
-                    <span className="zone-range mono">{bucket.rangeLabel}</span>
+        <>
+          {/* Compact stacked summary bar */}
+          <div className="zones-summary-wrap">
+            <div className="zones-summary-bar" role="img" aria-label="Resumen proporcional de zonas">
+              {nonZeroBuckets.map((b) => (
+                <div
+                  key={b.zone}
+                  className="zones-summary-seg"
+                  style={{ width: `${Math.max(2, b.pct)}%`, backgroundColor: b.color }}
+                  title={`${b.zone} ${b.name}: ${b.pct.toFixed(1)}% (${formatZoneTime(b.seconds)})`}
+                />
+              ))}
+            </div>
+            {dominantBucket && (
+              <span className="zones-dominant-chip tabular-nums">
+                <span
+                  className="zones-dominant-dot"
+                  style={{ backgroundColor: dominantBucket.color }}
+                  aria-hidden="true"
+                />
+                <span>Dom.</span>
+                <strong className="mono">
+                  {dominantBucket.zone} · {dominantBucket.pct.toFixed(0)}%
+                </strong>
+              </span>
+            )}
+          </div>
+
+          <div className="zones-list">
+            {buckets.map((bucket) => {
+              const barWidthPct = bucket.pct > 0 ? Math.max(2, (bucket.pct / maxPct) * 100) : 0;
+              const isDominant = dominantBucket?.zone === bucket.zone && bucket.pct > 0;
+              return (
+                <div
+                  key={bucket.zone}
+                  className={`zone-row ${isDominant ? 'is-dominant' : ''}`}
+                >
+                  <div className="zone-meta">
+                    <span
+                      className="zone-code mono"
+                      style={{
+                        borderColor: bucket.color,
+                        color: bucket.color,
+                      }}
+                    >
+                      {bucket.zone}
+                    </span>
+                    <div className="zone-label-wrap">
+                      <span className="zone-name">{bucket.name}</span>
+                      <span className="zone-range mono">{bucket.rangeLabel}</span>
+                    </div>
+                  </div>
+
+                  <div className="zone-bar-track" aria-hidden="true">
+                    <div
+                      className="zone-bar-fill"
+                      style={{
+                        width: `${barWidthPct}%`,
+                        backgroundColor: bucket.color,
+                      }}
+                    />
+                  </div>
+
+                  <div className="zone-values tabular-nums">
+                    <span className="zone-time mono">{formatZoneTime(bucket.seconds)}</span>
+                    <span className="zone-pct mono">{bucket.pct.toFixed(1)}%</span>
                   </div>
                 </div>
-
-                <div className="zone-bar-track" aria-hidden="true">
-                  <div
-                    className="zone-bar-fill"
-                    style={{
-                      width: `${barWidthPct}%`,
-                      backgroundColor: bucket.color,
-                    }}
-                  />
-                </div>
-
-                <div className="zone-values tabular-nums">
-                  <span className="zone-time mono">{formatZoneTime(bucket.seconds)}</span>
-                  <span className="zone-pct mono">{bucket.pct.toFixed(1)}%</span>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
+        </>
       )}
     </section>
   );

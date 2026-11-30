@@ -1,13 +1,22 @@
 import { useMemo, useState } from 'react';
 import { Activity } from 'lucide-react';
+import { getGradeColor } from '../lib/rideInsights';
 import { Ride, TrackPoint } from '../types/ride';
 import './TelemetryChart.css';
+
+export interface HighlightedTelemetryRange {
+  startIndex: number;
+  endIndex: number;
+  label: string;
+  category?: string;
+}
 
 interface TelemetryChartProps {
   ride: Ride;
   hoveredIndex: number | null;
   onHoverIndex: (idx: number | null) => void;
   hasPowerMeter?: boolean;
+  highlightedRange?: HighlightedTelemetryRange | null;
 }
 
 type OverlayKey = 'power' | 'hr' | 'speed' | 'cadence';
@@ -51,11 +60,11 @@ const OVERLAYS: OverlayConfig[] = [
   },
 ];
 
-const CHART_W = 680;
-const CHART_H = 264;
-const PAD_L = 48;
-const PAD_R = 62;
-const PAD_T = 18;
+const CHART_W = 720;
+const CHART_H = 290;
+const PAD_L = 50;
+const PAD_R = 64;
+const PAD_T = 20;
 const PAD_B = 30;
 const PLOT_W = CHART_W - PAD_L - PAD_R;
 const PLOT_H = CHART_H - PAD_T - PAD_B;
@@ -65,6 +74,7 @@ export function TelemetryChart({
   hoveredIndex,
   onHoverIndex,
   hasPowerMeter = true,
+  highlightedRange = null,
 }: TelemetryChartProps) {
   const visibleOverlays = useMemo(
     () => (hasPowerMeter ? OVERLAYS : OVERLAYS.filter((o) => o.key !== 'power')),
@@ -142,53 +152,60 @@ export function TelemetryChart({
         }
       }
       if (coords.length >= 2) {
-        eleLine = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+        eleLine = coords
+          .map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`)
+          .join(' ');
         const bottomY = (PAD_T + PLOT_H).toFixed(1);
         eleArea = `${eleLine} L${coords[coords.length - 1].x.toFixed(1)},${bottomY} L${coords[0].x.toFixed(1)},${bottomY} Z`;
       }
     }
 
     // Overlay series
-    const series = visibleOverlays.filter((o) => availability[o.key] && enabled[o.key]).map((cfg) => {
-      let minV = Infinity;
-      let maxV = -Infinity;
-      for (const p of pts) {
-        const v = cfg.accessor(p);
-        if (v !== undefined && Number.isFinite(v)) {
-          if (v < minV) minV = v;
-          if (v > maxV) maxV = v;
+    const series = visibleOverlays
+      .filter((o) => availability[o.key] && enabled[o.key])
+      .map((cfg) => {
+        let minV = Infinity;
+        let maxV = -Infinity;
+        for (const p of pts) {
+          const v = cfg.accessor(p);
+          if (v !== undefined && Number.isFinite(v)) {
+            if (v < minV) minV = v;
+            if (v > maxV) maxV = v;
+          }
         }
-      }
-      if (!Number.isFinite(minV)) {
-        minV = 0;
-        maxV = 100;
-      }
-      const floorMin = cfg.key === 'power' || cfg.key === 'cadence' || cfg.key === 'speed' ? 0 : Math.max(40, Math.floor(minV - 10));
-      const ceilMax = Math.max(floorMin + 10, Math.ceil(maxV * 1.08));
-      const span = ceilMax - floorMin;
-      const yOf = (v: number) => PAD_T + PLOT_H - ((v - floorMin) / span) * PLOT_H;
-
-      const segments: string[] = [];
-      let penDown = false;
-      for (const idx of sampledIndices) {
-        const p = pts[idx];
-        const v = cfg.accessor(p);
-        if (v !== undefined && Number.isFinite(v)) {
-          segments.push(`${penDown ? 'L' : 'M'}${xOf(p).toFixed(1)},${yOf(v).toFixed(1)}`);
-          penDown = true;
-        } else {
-          penDown = false;
+        if (!Number.isFinite(minV)) {
+          minV = 0;
+          maxV = 100;
         }
-      }
+        const floorMin =
+          cfg.key === 'power' || cfg.key === 'cadence' || cfg.key === 'speed'
+            ? 0
+            : Math.max(40, Math.floor(minV - 10));
+        const ceilMax = Math.max(floorMin + 10, Math.ceil(maxV * 1.08));
+        const span = ceilMax - floorMin;
+        const yOf = (v: number) => PAD_T + PLOT_H - ((v - floorMin) / span) * PLOT_H;
 
-      return {
-        cfg,
-        path: segments.join(' '),
-        min: floorMin,
-        max: ceilMax,
-        yOf,
-      };
-    });
+        const segments: string[] = [];
+        let penDown = false;
+        for (const idx of sampledIndices) {
+          const p = pts[idx];
+          const v = cfg.accessor(p);
+          if (v !== undefined && Number.isFinite(v)) {
+            segments.push(`${penDown ? 'L' : 'M'}${xOf(p).toFixed(1)},${yOf(v).toFixed(1)}`);
+            penDown = true;
+          } else {
+            penDown = false;
+          }
+        }
+
+        return {
+          cfg,
+          path: segments.join(' '),
+          min: floorMin,
+          max: ceilMax,
+          yOf,
+        };
+      });
 
     const xTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => ({
       x: PAD_L + t * PLOT_W,
@@ -249,6 +266,23 @@ export function TelemetryChart({
   const hoveredPoint = hoveredIndex !== null ? ride.points[hoveredIndex] : null;
   const primarySeries = chartData?.series[0] ?? null;
 
+  const hoveredSvgX = hoveredPoint && chartData ? chartData.xOf(hoveredPoint) : null;
+  const tooltipLeftPct = hoveredSvgX !== null ? (hoveredSvgX / CHART_W) * 100 : 0;
+  const flipTooltipLeft = tooltipLeftPct > 65;
+
+  const highlightBand = useMemo(() => {
+    if (!chartData || !highlightedRange) return null;
+    const { startIndex, endIndex, label, category } = highlightedRange;
+    const startPt = ride.points[startIndex];
+    const endPt = ride.points[endIndex];
+    if (!startPt || !endPt || endIndex <= startIndex) return null;
+    const x1 = chartData.xOf(startPt);
+    const x2 = chartData.xOf(endPt);
+    const width = Math.max(4, x2 - x1);
+    const badgeText = category ? `${category} · ${label}` : label;
+    return { x1, x2, width, badgeText };
+  }, [chartData, highlightedRange, ride.points]);
+
   return (
     <section className="telemetry-chart panel" aria-label="Perfil de altitud y telemetría">
       <div className="telemetry-chart-header">
@@ -307,7 +341,9 @@ export function TelemetryChart({
             {hoveredPoint.gradePct !== undefined && (
               <span className="telemetry-readout-chip">
                 <em>Pend.</em>
-                <strong>{hoveredPoint.gradePct.toFixed(1)}%</strong>
+                <strong style={{ color: getGradeColor(hoveredPoint.gradePct) }}>
+                  {hoveredPoint.gradePct.toFixed(1)}%
+                </strong>
               </span>
             )}
             {hasPowerMeter && hoveredPoint.powerW !== undefined && (
@@ -358,7 +394,7 @@ export function TelemetryChart({
           >
             <defs>
               <linearGradient id="etapa-ele-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#C97A16" stopOpacity="0.24" />
+                <stop offset="0%" stopColor="#C97A16" stopOpacity="0.26" />
                 <stop offset="100%" stopColor="#C97A16" stopOpacity="0.03" />
               </linearGradient>
             </defs>
@@ -373,9 +409,10 @@ export function TelemetryChart({
                   y2={tick.y}
                   stroke="#E8ECE4"
                   strokeWidth="1"
+                  strokeDasharray={i === 1 ? '3 3' : undefined}
                 />
                 <text
-                  x={PAD_L - 6}
+                  x={PAD_L - 7}
                   y={tick.y + 3}
                   textAnchor="end"
                   className="telemetry-axis-text"
@@ -393,7 +430,7 @@ export function TelemetryChart({
                 return (
                   <text
                     key={i}
-                    x={PAD_L + PLOT_W + 6}
+                    x={PAD_L + PLOT_W + 7}
                     y={y + 3}
                     textAnchor="start"
                     className="telemetry-axis-text"
@@ -404,6 +441,48 @@ export function TelemetryChart({
                 );
               })}
 
+            {/* Highlighted climb band synchronized from ClimbHighlights */}
+            {highlightBand && (
+              <g>
+                <rect
+                  x={highlightBand.x1}
+                  y={PAD_T}
+                  width={highlightBand.width}
+                  height={PLOT_H}
+                  fill="#C97A16"
+                  fillOpacity="0.11"
+                />
+                <line
+                  x1={highlightBand.x1}
+                  y1={PAD_T}
+                  x2={highlightBand.x1}
+                  y2={PAD_T + PLOT_H}
+                  stroke="#C97A16"
+                  strokeWidth="1.2"
+                  strokeDasharray="3 2"
+                  opacity="0.7"
+                />
+                <line
+                  x1={highlightBand.x2}
+                  y1={PAD_T}
+                  x2={highlightBand.x2}
+                  y2={PAD_T + PLOT_H}
+                  stroke="#C97A16"
+                  strokeWidth="1.2"
+                  strokeDasharray="3 2"
+                  opacity="0.7"
+                />
+                <text
+                  x={Math.min(PAD_L + PLOT_W - 6, Math.max(PAD_L + 6, highlightBand.x1 + highlightBand.width / 2))}
+                  y={PAD_T - 6}
+                  textAnchor="middle"
+                  className="telemetry-highlight-label"
+                >
+                  {highlightBand.badgeText}
+                </text>
+              </g>
+            )}
+
             {/* Elevation profile silhouette */}
             {chartData.hasEle && chartData.eleArea && (
               <>
@@ -412,8 +491,8 @@ export function TelemetryChart({
                   d={chartData.eleLine}
                   fill="none"
                   stroke="#C97A16"
-                  strokeWidth="1.75"
-                  opacity="0.9"
+                  strokeWidth="1.85"
+                  opacity="0.92"
                 />
               </>
             )}
@@ -425,7 +504,7 @@ export function TelemetryChart({
                 d={s.path}
                 fill="none"
                 stroke={s.cfg.color}
-                strokeWidth="1.65"
+                strokeWidth="1.75"
                 strokeLinejoin="round"
                 opacity="0.92"
               />
@@ -439,7 +518,7 @@ export function TelemetryChart({
                   y1={PAD_T + PLOT_H}
                   x2={tick.x}
                   y2={PAD_T + PLOT_H + 4}
-                  stroke="#CDD3C7"
+                  stroke="#C9D0C2"
                 />
                 <text
                   x={tick.x}
@@ -458,31 +537,31 @@ export function TelemetryChart({
               y1={PAD_T + PLOT_H}
               x2={PAD_L + PLOT_W}
               y2={PAD_T + PLOT_H}
-              stroke="#CDD3C7"
+              stroke="#C9D0C2"
               strokeWidth="1"
             />
 
             {/* Synchronized crosshair */}
-            {hoveredPoint && (
+            {hoveredPoint && hoveredSvgX !== null && (
               <g>
                 <line
-                  x1={chartData.xOf(hoveredPoint)}
+                  x1={hoveredSvgX}
                   y1={PAD_T}
-                  x2={chartData.xOf(hoveredPoint)}
+                  x2={hoveredSvgX}
                   y2={PAD_T + PLOT_H}
                   stroke="#14191F"
-                  strokeWidth="1"
+                  strokeWidth="1.1"
                   strokeDasharray="3 3"
-                  opacity="0.65"
+                  opacity="0.68"
                 />
                 {chartData.hasEle && hoveredPoint.elevationM !== undefined && (
                   <circle
-                    cx={chartData.xOf(hoveredPoint)}
+                    cx={hoveredSvgX}
                     cy={chartData.yEleOf(hoveredPoint.elevationM)}
-                    r="3.8"
+                    r="4"
                     fill="#C97A16"
                     stroke="#FFFFFF"
-                    strokeWidth="1.5"
+                    strokeWidth="1.6"
                   />
                 )}
                 {chartData.series.map((s) => {
@@ -491,18 +570,68 @@ export function TelemetryChart({
                   return (
                     <circle
                       key={s.cfg.key}
-                      cx={chartData.xOf(hoveredPoint)}
+                      cx={hoveredSvgX}
                       cy={s.yOf(val)}
-                      r="3.8"
+                      r="4"
                       fill={s.cfg.color}
                       stroke="#FFFFFF"
-                      strokeWidth="1.5"
+                      strokeWidth="1.6"
                     />
                   );
                 })}
               </g>
             )}
           </svg>
+
+          {/* Clean floating tooltip aligned to hovered crosshair */}
+          {hoveredPoint && hoveredSvgX !== null && (
+            <div
+              className={`telemetry-floating-tooltip tabular-nums ${flipTooltipLeft ? 'is-flipped' : ''}`}
+              style={{ left: `${tooltipLeftPct.toFixed(1)}%` }}
+              aria-hidden="true"
+            >
+              <div className="telemetry-tooltip-head mono">
+                <span>{(hoveredPoint.distanceM / 1000).toFixed(2)} km</span>
+                {hoveredPoint.gradePct !== undefined && (
+                  <span style={{ color: getGradeColor(hoveredPoint.gradePct) }}>
+                    {hoveredPoint.gradePct.toFixed(1)}%
+                  </span>
+                )}
+              </div>
+              <div className="telemetry-tooltip-rows mono">
+                {hoveredPoint.elevationM !== undefined && (
+                  <div>
+                    <em>Alt.</em>
+                    <strong>{Math.round(hoveredPoint.elevationM)} m</strong>
+                  </div>
+                )}
+                {hasPowerMeter && hoveredPoint.powerW !== undefined && (
+                  <div>
+                    <em>Pot.</em>
+                    <strong className="is-power">{Math.round(hoveredPoint.powerW)} W</strong>
+                  </div>
+                )}
+                {hoveredPoint.heartRateBpm !== undefined && (
+                  <div>
+                    <em>FC</em>
+                    <strong className="is-hr">{Math.round(hoveredPoint.heartRateBpm)} ppm</strong>
+                  </div>
+                )}
+                {hoveredPoint.speedKmh !== undefined && (
+                  <div>
+                    <em>Vel.</em>
+                    <strong>{hoveredPoint.speedKmh.toFixed(1)} km/h</strong>
+                  </div>
+                )}
+                {hoveredPoint.cadenceRpm !== undefined && (
+                  <div>
+                    <em>Cad.</em>
+                    <strong>{Math.round(hoveredPoint.cadenceRpm)} rpm</strong>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </section>

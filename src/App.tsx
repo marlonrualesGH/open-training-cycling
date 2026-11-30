@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, MapPin, Mountain, RotateCcw, Upload } from 'lucide-react';
+import { Mountain, RotateCcw, Upload } from 'lucide-react';
 import { createSampleRides } from './data/sampleRides';
 import { computeRideSummary } from './lib/analytics';
 import { parseFitFile } from './lib/parseFit';
 import { parseGpxFile } from './lib/parseGpx';
+import { computeRideInsights, DetectedClimb } from './lib/rideInsights';
 import {
   DEFAULT_ATHLETE_SETTINGS,
   getDeviceSplits,
@@ -14,7 +15,10 @@ import {
 } from './lib/storage';
 import { AthleteSettings, Ride } from './types/ride';
 import { AthleteSettingsModal } from './components/AthleteSettingsModal';
+import { ClimbHighlights } from './components/ClimbHighlights';
 import { AppView, Header } from './components/Header';
+import { RideDynamicsPanel } from './components/RideDynamicsPanel';
+import { RideHero } from './components/RideHero';
 import { RideSidebar } from './components/RideSidebar';
 import { RouteMap } from './components/RouteMap';
 import { SeasonView } from './components/SeasonView';
@@ -24,35 +28,6 @@ import { TelemetryChart } from './components/TelemetryChart';
 import { WorkoutBuilderView } from './components/WorkoutBuilderView';
 import { ZonesPanel } from './components/ZonesPanel';
 import './App.css';
-
-const SOURCE_BADGES: Record<Ride['source'], string> = {
-  fit: 'Archivo .FIT',
-  gpx: 'Archivo .GPX',
-  strava: 'Strava',
-  sample: 'Etapa de ejemplo',
-};
-
-function formatLongDateEs(dateIso: string): string {
-  const d = new Date(dateIso);
-  if (Number.isNaN(d.getTime())) return 'Fecha desconocida';
-  return new Intl.DateTimeFormat('es-ES', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(d);
-}
-
-function formatMovingTime(seconds: number): string {
-  const s = Math.max(0, Math.round(seconds));
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const rem = s % 60;
-  if (h > 0) {
-    return `${h}:${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-  }
-  return `${m}:${String(rem).padStart(2, '0')}`;
-}
 
 export function App() {
   const [settings, setSettings] = useState<AthleteSettings>(() => {
@@ -67,6 +42,7 @@ export function App() {
   const [selectedRideId, setSelectedRideId] = useState<string | null>(null);
   const [activeView, setActiveView] = useState<AppView>('ride');
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
+  const [hoveredClimb, setHoveredClimb] = useState<DetectedClimb | null>(null);
 
   const [isUploading, setIsUploading] = useState(false);
   const [uploadErrors, setUploadErrors] = useState<string[]>([]);
@@ -120,9 +96,15 @@ export function App() {
     [rides, selectedRideId],
   );
 
+  const rideInsights = useMemo(
+    () => (selectedRide ? computeRideInsights(selectedRide, settings) : null),
+    [selectedRide, settings],
+  );
+
   const handleSelectRide = useCallback((id: string) => {
     setSelectedRideId(id);
     setHoveredIndex(null);
+    setHoveredClimb(null);
     setActiveView('ride');
   }, []);
 
@@ -134,6 +116,7 @@ export function App() {
         if (selectedRideId === id) {
           setSelectedRideId(next[0]?.id ?? null);
           setHoveredIndex(null);
+          setHoveredClimb(null);
         }
         return next;
       });
@@ -185,6 +168,7 @@ export function App() {
         });
         setSelectedRideId(parsedRides[0].id);
         setHoveredIndex(null);
+        setHoveredClimb(null);
         setActiveView('ride');
       }
 
@@ -210,6 +194,7 @@ export function App() {
     });
     setSelectedRideId(imported[0].id);
     setHoveredIndex(null);
+    setHoveredClimb(null);
     setActiveView('ride');
   }, []);
 
@@ -232,6 +217,7 @@ export function App() {
     setRides(samples);
     setSelectedRideId(samples[0]?.id ?? null);
     setHoveredIndex(null);
+    setHoveredClimb(null);
     void saveRides(samples);
   }, [settings]);
 
@@ -242,6 +228,18 @@ export function App() {
     if (settings.hasPowerMeter) return true;
     return getDeviceSplits(selectedRide.splits).length > 0;
   }, [selectedRide, settings.hasPowerMeter]);
+
+  const highlightedTelemetryRange = useMemo(() => {
+    if (hoveredClimb) {
+      return {
+        startIndex: hoveredClimb.startIndex,
+        endIndex: hoveredClimb.endIndex,
+        label: hoveredClimb.label,
+        category: hoveredClimb.category,
+      };
+    }
+    return null;
+  }, [hoveredClimb]);
 
   return (
     <div className="etapa-shell">
@@ -288,7 +286,7 @@ export function App() {
             <div className="etapa-empty-stage panel">
               <p>Cargando salidas...</p>
             </div>
-          ) : !selectedRide ? (
+          ) : !selectedRide || !rideInsights ? (
             <div className="etapa-empty-stage panel">
               <div className="etapa-empty-icon" aria-hidden="true">
                 <Mountain size={24} />
@@ -315,101 +313,11 @@ export function App() {
             </div>
           ) : (
             <>
-              <section className="stage-banner panel" aria-label="Resumen de la salida">
-                <div className="stage-banner-top">
-                  <h1 className="stage-title">{selectedRide.name}</h1>
-                  <div className="stage-meta">
-                    <span className="stage-meta-item">
-                      <Calendar size={12.5} aria-hidden="true" />
-                      <span className="stage-date-text">
-                        {formatLongDateEs(selectedRide.dateIso)}
-                      </span>
-                    </span>
-                    {selectedRide.location && (
-                      <span className="stage-meta-item">
-                        <MapPin size={12.5} aria-hidden="true" />
-                        <span>{selectedRide.location}</span>
-                      </span>
-                    )}
-                    <span className="stage-source-pill">
-                      {SOURCE_BADGES[selectedRide.source]}
-                    </span>
-                  </div>
-                </div>
-
-                <div
-                  className={`telemetry-strip tabular-nums ${settings.hasPowerMeter ? '' : 'is-no-power'}`}
-                >
-                  <div className="telemetry-metric">
-                    <span className="telemetry-metric-label">Distancia</span>
-                    <strong className="telemetry-metric-value mono">
-                      {selectedRide.summary.distanceKm.toFixed(1)}
-                      <span>km</span>
-                    </strong>
-                  </div>
-
-                  <div className="telemetry-metric">
-                    <span className="telemetry-metric-label">Desnivel+</span>
-                    <strong className="telemetry-metric-value mono is-ele">
-                      +{Math.round(selectedRide.summary.elevationGainM)}
-                      <span>m</span>
-                    </strong>
-                  </div>
-
-                  <div className="telemetry-metric">
-                    <span className="telemetry-metric-label">Tiempo en mov.</span>
-                    <strong className="telemetry-metric-value mono">
-                      {formatMovingTime(selectedRide.summary.movingTimeSec)}
-                    </strong>
-                  </div>
-
-                  <div className="telemetry-metric">
-                    <span className="telemetry-metric-label">Vel. media</span>
-                    <strong className="telemetry-metric-value mono">
-                      {selectedRide.summary.avgSpeedKmh.toFixed(1)}
-                      <span>km/h</span>
-                    </strong>
-                  </div>
-
-                  {settings.hasPowerMeter && (
-                    <div className="telemetry-metric">
-                      <span className="telemetry-metric-label">Potencia media / NP</span>
-                      <strong className="telemetry-metric-value mono is-power">
-                        {selectedRide.summary.avgPowerW !== undefined
-                          ? `${Math.round(selectedRide.summary.avgPowerW)} / ${Math.round(
-                              selectedRide.summary.normalizedPowerW ?? selectedRide.summary.avgPowerW,
-                            )}`
-                          : '—'}
-                        {selectedRide.summary.avgPowerW !== undefined && <span>W</span>}
-                      </strong>
-                    </div>
-                  )}
-
-                  <div className="telemetry-metric">
-                    <span className="telemetry-metric-label">FC media</span>
-                    <strong className="telemetry-metric-value mono is-hr">
-                      {selectedRide.summary.avgHrBpm !== undefined
-                        ? Math.round(selectedRide.summary.avgHrBpm)
-                        : '—'}
-                      {selectedRide.summary.avgHrBpm !== undefined && <span>ppm</span>}
-                    </strong>
-                  </div>
-
-                  <div className="telemetry-metric">
-                    <span className="telemetry-metric-label">TSS</span>
-                    <strong className="telemetry-metric-value mono">
-                      {selectedRide.summary.tss !== undefined
-                        ? Math.round(selectedRide.summary.tss)
-                        : '—'}
-                      {settings.hasPowerMeter && selectedRide.summary.intensityFactor !== undefined && (
-                        <span className="telemetry-if-sub">
-                          IF {selectedRide.summary.intensityFactor.toFixed(2)}
-                        </span>
-                      )}
-                    </strong>
-                  </div>
-                </div>
-              </section>
+              <RideHero
+                ride={selectedRide}
+                settings={settings}
+                insights={rideInsights}
+              />
 
               <div className="etapa-hero-grid">
                 <RouteMap
@@ -424,8 +332,26 @@ export function App() {
                   hoveredIndex={hoveredIndex}
                   onHoverIndex={setHoveredIndex}
                   hasPowerMeter={settings.hasPowerMeter}
+                  highlightedRange={highlightedTelemetryRange}
                 />
               </div>
+
+              <ClimbHighlights
+                ride={selectedRide}
+                climbs={rideInsights.climbs}
+                hasElevationData={rideInsights.terrain.hasElevationData}
+                hasPowerMeter={settings.hasPowerMeter}
+                activeClimbId={hoveredClimb?.id ?? null}
+                hoveredIndex={hoveredIndex}
+                onHoverClimb={setHoveredClimb}
+                onHoverIndex={setHoveredIndex}
+              />
+
+              <RideDynamicsPanel
+                ride={selectedRide}
+                insights={rideInsights}
+                hasPowerMeter={settings.hasPowerMeter}
+              />
 
               <div className={`etapa-detail-grid ${hasSplitsPanelContent ? '' : 'is-single'}`}>
                 <ZonesPanel ride={selectedRide} settings={settings} />
