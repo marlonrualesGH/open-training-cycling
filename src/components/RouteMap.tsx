@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
-import { Bike, Compass, MapPin } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { Bike, LocateFixed, MapPin } from 'lucide-react';
 import { Ride } from '../types/ride';
 import './RouteMap.css';
 
@@ -11,18 +13,41 @@ interface RouteMapProps {
 }
 
 type ColorMode = 'elevation' | 'power';
+type TileStyle = 'voyager' | 'topo';
 
-interface ProjectedPoint {
-  x: number;
-  y: number;
+interface GpsPoint {
   pointIndex: number;
+  lat: number;
+  lon: number;
   elevationM?: number;
   powerW?: number;
 }
 
-const SVG_W = 460;
-const SVG_H = 320;
-const PAD = 32;
+const TILE_LAYERS: Record<
+  TileStyle,
+  {
+    label: string;
+    url: string;
+    attribution: string;
+    subdomains: string;
+    maxZoom: number;
+  }
+> = {
+  voyager: {
+    label: 'Mapa',
+    url: 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    subdomains: 'abcd',
+    maxZoom: 20,
+  },
+  topo: {
+    label: 'Topo',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; OpenStreetMap contributors, SRTM | &copy; OpenTopoMap',
+    subdomains: 'abc',
+    maxZoom: 17,
+  },
+};
 
 function lerpColor(a: [number, number, number], b: [number, number, number], t: number): string {
   const clamped = Math.max(0, Math.min(1, t));
@@ -63,14 +88,18 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
     [ride.points],
   );
   const [colorMode, setColorMode] = useState<ColorMode>('elevation');
+  const [tileStyle, setTileStyle] = useState<TileStyle>('voyager');
   const activeMode: ColorMode = colorMode === 'power' && !hasPower ? 'elevation' : colorMode;
 
-  const projection = useMemo(() => {
-    const gpsIndices: number[] = [];
-    let minLat = Infinity;
-    let maxLat = -Infinity;
-    let minLon = Infinity;
-    let maxLon = -Infinity;
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const markerLayerRef = useRef<L.LayerGroup | null>(null);
+  const hoverLayerRef = useRef<L.LayerGroup | null>(null);
+
+  const gpsData = useMemo(() => {
+    const gpsPoints: GpsPoint[] = [];
     let minEle = Infinity;
     let maxEle = -Infinity;
 
@@ -81,11 +110,13 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
         Number.isFinite(pt.lat) &&
         Number.isFinite(pt.lon)
       ) {
-        gpsIndices.push(idx);
-        if (pt.lat < minLat) minLat = pt.lat;
-        if (pt.lat > maxLat) maxLat = pt.lat;
-        if (pt.lon < minLon) minLon = pt.lon;
-        if (pt.lon > maxLon) maxLon = pt.lon;
+        gpsPoints.push({
+          pointIndex: idx,
+          lat: pt.lat,
+          lon: pt.lon,
+          elevationM: pt.elevationM,
+          powerW: pt.powerW,
+        });
         if (pt.elevationM !== undefined) {
           if (pt.elevationM < minEle) minEle = pt.elevationM;
           if (pt.elevationM > maxEle) maxEle = pt.elevationM;
@@ -93,87 +124,45 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
       }
     });
 
-    if (gpsIndices.length < 2) {
+    if (gpsPoints.length < 2) {
       return null;
     }
 
-    const meanLatRad = (((minLat + maxLat) / 2) * Math.PI) / 180;
-    const lonScale = Math.max(0.2, Math.cos(meanLatRad));
-    const spanLon = Math.max(0.0005, (maxLon - minLon) * lonScale);
-    const spanLat = Math.max(0.0005, maxLat - minLat);
-
-    const drawW = SVG_W - PAD * 2;
-    const drawH = SVG_H - PAD * 2;
-    const scale = Math.min(drawW / spanLon, drawH / spanLat);
-
-    const offsetX = PAD + (drawW - spanLon * scale) / 2;
-    const offsetY = PAD + (drawH - spanLat * scale) / 2;
-
-    const projected: ProjectedPoint[] = gpsIndices.map((pointIndex) => {
-      const pt = ride.points[pointIndex];
-      const x = offsetX + (pt.lon! - minLon) * lonScale * scale;
-      const y = offsetY + (maxLat - pt.lat!) * scale;
-      return {
-        x,
-        y,
-        pointIndex,
-        elevationM: pt.elevationM,
-        powerW: pt.powerW,
-      };
-    });
-
-    const indexToProjected = new Map<number, ProjectedPoint>();
-    projected.forEach((p) => indexToProjected.set(p.pointIndex, p));
+    const indexToGpsPoint = new Map<number, GpsPoint>();
+    const latLngs: L.LatLngExpression[] = [];
+    for (const pt of gpsPoints) {
+      indexToGpsPoint.set(pt.pointIndex, pt);
+      latLngs.push([pt.lat, pt.lon]);
+    }
 
     return {
-      projected,
-      indexToProjected,
+      gpsPoints,
+      indexToGpsPoint,
+      bounds: L.latLngBounds(latLngs),
       minEle: Number.isFinite(minEle) ? minEle : 0,
       maxEle: Number.isFinite(maxEle) ? maxEle : 0,
     };
   }, [ride.points]);
 
-  const segments = useMemo(() => {
-    if (!projection) return [];
-    const { projected, minEle, maxEle } = projection;
-    const eleSpan = Math.max(1, maxEle - minEle);
-    const step = projected.length > 500 ? Math.ceil(projected.length / 450) : 1;
-    const list: Array<{ x1: number; y1: number; x2: number; y2: number; color: string }> = [];
+  const hasGps = gpsData !== null;
 
-    for (let i = 0; i < projected.length - step; i += step) {
-      const a = projected[i];
-      const b = projected[Math.min(i + step, projected.length - 1)];
-      let color = '#1B5E9E';
-      if (activeMode === 'power') {
-        color = getPowerColor(a.powerW ?? b.powerW, ftpWatts);
-      } else if (a.elevationM !== undefined) {
-        color = getElevationColor((a.elevationM - minEle) / eleSpan);
-      }
-      list.push({ x1: a.x, y1: a.y, x2: b.x, y2: b.y, color });
-    }
-    return list;
-  }, [projection, activeMode, ftpWatts]);
+  const gpsPointsRef = useRef<GpsPoint[]>([]);
+  gpsPointsRef.current = gpsData?.gpsPoints ?? [];
 
-  const polylinePoints = useMemo(() => {
-    if (!projection) return '';
-    const step = projection.projected.length > 600 ? Math.ceil(projection.projected.length / 550) : 1;
-    const pts: string[] = [];
-    for (let i = 0; i < projection.projected.length; i += step) {
-      const p = projection.projected[i];
-      pts.push(`${p.x.toFixed(1)},${p.y.toFixed(1)}`);
-    }
-    const last = projection.projected[projection.projected.length - 1];
-    pts.push(`${last.x.toFixed(1)},${last.y.toFixed(1)}`);
-    return pts.join(' ');
-  }, [projection]);
+  const boundsRef = useRef<L.LatLngBounds | null>(null);
+  boundsRef.current = gpsData?.bounds ?? null;
+
+  const onHoverIndexRef = useRef(onHoverIndex);
+  onHoverIndexRef.current = onHoverIndex;
 
   const activePoint = useMemo(() => {
-    if (!projection || hoveredIndex === null) return null;
-    const direct = projection.indexToProjected.get(hoveredIndex);
+    if (!gpsData || hoveredIndex === null) return null;
+    const direct = gpsData.indexToGpsPoint.get(hoveredIndex);
     if (direct) return direct;
-    let closest = projection.projected[0];
+
+    let closest = gpsData.gpsPoints[0];
     let bestDiff = Math.abs(closest.pointIndex - hoveredIndex);
-    for (const p of projection.projected) {
+    for (const p of gpsData.gpsPoints) {
       const diff = Math.abs(p.pointIndex - hoveredIndex);
       if (diff < bestDiff) {
         bestDiff = diff;
@@ -181,30 +170,223 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
       }
     }
     return closest;
-  }, [projection, hoveredIndex]);
+  }, [gpsData, hoveredIndex]);
 
-  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!projection) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
-    const svgX = ((e.clientX - rect.left) / rect.width) * SVG_W;
-    const svgY = ((e.clientY - rect.top) / rect.height) * SVG_H;
+  // Initialize Leaflet map when GPS container mounts, tear down cleanly on unmount or indoor switch
+  useEffect(() => {
+    if (!hasGps || !mapContainerRef.current) return;
 
-    let nearestIdx = projection.projected[0].pointIndex;
-    let minDist = Infinity;
-    for (const p of projection.projected) {
-      const dx = p.x - svgX;
-      const dy = p.y - svgY;
-      const d = dx * dx + dy * dy;
-      if (d < minDist) {
-        minDist = d;
-        nearestIdx = p.pointIndex;
+    const container = mapContainerRef.current;
+    const map = L.map(container, {
+      zoomControl: true,
+      attributionControl: true,
+    });
+
+    map.attributionControl.setPrefix(false);
+
+    mapRef.current = map;
+    routeLayerRef.current = L.layerGroup().addTo(map);
+    markerLayerRef.current = L.layerGroup().addTo(map);
+    hoverLayerRef.current = L.layerGroup().addTo(map);
+
+    const handleMouseMove = (e: L.LeafletMouseEvent) => {
+      const points = gpsPointsRef.current;
+      if (points.length === 0) return;
+
+      const cursor = e.containerPoint;
+      let nearestIdx = points[0].pointIndex;
+      let minDistSq = Infinity;
+
+      for (const pt of points) {
+        const projected = map.latLngToContainerPoint([pt.lat, pt.lon]);
+        const dx = projected.x - cursor.x;
+        const dy = projected.y - cursor.y;
+        const distSq = dx * dx + dy * dy;
+        if (distSq < minDistSq) {
+          minDistSq = distSq;
+          nearestIdx = pt.pointIndex;
+        }
       }
-    }
-    onHoverIndex(nearestIdx);
-  };
 
-  if (!projection) {
+      if (minDistSq <= 36 * 36) {
+        onHoverIndexRef.current(nearestIdx);
+      } else {
+        onHoverIndexRef.current(null);
+      }
+    };
+
+    const handleMouseOut = () => {
+      onHoverIndexRef.current(null);
+    };
+
+    map.on('mousemove', handleMouseMove);
+    map.on('mouseout', handleMouseOut);
+
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+    });
+    resizeObserver.observe(container);
+
+    return () => {
+      resizeObserver.disconnect();
+      map.off('mousemove', handleMouseMove);
+      map.off('mouseout', handleMouseOut);
+      map.remove();
+      mapRef.current = null;
+      tileLayerRef.current = null;
+      routeLayerRef.current = null;
+      markerLayerRef.current = null;
+      hoverLayerRef.current = null;
+    };
+  }, [hasGps]);
+
+  // Swap open-source tile layer when toggled
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!hasGps || !map) return;
+
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+      tileLayerRef.current = null;
+    }
+
+    const cfg = TILE_LAYERS[tileStyle];
+    tileLayerRef.current = L.tileLayer(cfg.url, {
+      attribution: cfg.attribution,
+      subdomains: cfg.subdomains,
+      maxZoom: cfg.maxZoom,
+    }).addTo(map);
+  }, [hasGps, tileStyle]);
+
+  // Render route casing, colored segments, and start/finish markers
+  useEffect(() => {
+    const routeLayer = routeLayerRef.current;
+    const markerLayer = markerLayerRef.current;
+    if (!hasGps || !gpsData || !routeLayer || !markerLayer) return;
+
+    routeLayer.clearLayers();
+    markerLayer.clearLayers();
+
+    const { gpsPoints, minEle, maxEle } = gpsData;
+    const eleSpan = Math.max(1, maxEle - minEle);
+    const step = gpsPoints.length > 500 ? Math.ceil(gpsPoints.length / 450) : 1;
+
+    const sampledLatLngs: L.LatLngExpression[] = [];
+    for (let i = 0; i < gpsPoints.length; i += step) {
+      sampledLatLngs.push([gpsPoints[i].lat, gpsPoints[i].lon]);
+    }
+    const lastPt = gpsPoints[gpsPoints.length - 1];
+    if ((gpsPoints.length - 1) % step !== 0) {
+      sampledLatLngs.push([lastPt.lat, lastPt.lon]);
+    }
+
+    // White casing for Alpine legibility
+    L.polyline(sampledLatLngs, {
+      color: '#FFFFFF',
+      weight: 7,
+      opacity: 0.9,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+    }).addTo(routeLayer);
+
+    // Colored telemetry segments
+    for (let i = 0; i < gpsPoints.length - 1; i += step) {
+      const a = gpsPoints[i];
+      const b = gpsPoints[Math.min(i + step, gpsPoints.length - 1)];
+      let color = '#1B5E9E';
+      if (activeMode === 'power') {
+        color = getPowerColor(a.powerW ?? b.powerW, ftpWatts);
+      } else if (a.elevationM !== undefined) {
+        color = getElevationColor((a.elevationM - minEle) / eleSpan);
+      }
+
+      L.polyline(
+        [
+          [a.lat, a.lon],
+          [b.lat, b.lon],
+        ],
+        {
+          color,
+          weight: 3.8,
+          opacity: 0.95,
+          lineCap: 'round',
+          interactive: false,
+        },
+      ).addTo(routeLayer);
+    }
+
+    // Start and Finish markers
+    const startPt = gpsPoints[0];
+    const startMarker = L.circleMarker([startPt.lat, startPt.lon], {
+      radius: 6,
+      color: '#FFFFFF',
+      weight: 2,
+      fillColor: '#2D7D5F',
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(markerLayer);
+
+    const finishMarker = L.circleMarker([lastPt.lat, lastPt.lon], {
+      radius: 6,
+      color: '#FFFFFF',
+      weight: 2,
+      fillColor: '#14191F',
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(markerLayer);
+
+    startMarker.bringToFront();
+    finishMarker.bringToFront();
+  }, [hasGps, gpsData, activeMode, ftpWatts]);
+
+  // Auto-fit bounds whenever ride changes or map initializes for a GPS ride
+  useEffect(() => {
+    const map = mapRef.current;
+    const bounds = boundsRef.current;
+    if (!hasGps || !map || !bounds) return;
+
+    map.invalidateSize({ animate: false });
+    map.fitBounds(bounds, { padding: [28, 28], animate: false });
+  }, [ride.id, hasGps]);
+
+  // Synchronized hover cursor on map
+  useEffect(() => {
+    const hoverLayer = hoverLayerRef.current;
+    if (!hasGps || !hoverLayer) return;
+
+    hoverLayer.clearLayers();
+    if (!activePoint) return;
+
+    const latLng: L.LatLngExpression = [activePoint.lat, activePoint.lon];
+    const halo = L.circleMarker(latLng, {
+      radius: 11,
+      stroke: false,
+      fillColor: '#1B5E9E',
+      fillOpacity: 0.22,
+      interactive: false,
+    }).addTo(hoverLayer);
+
+    const core = L.circleMarker(latLng, {
+      radius: 5.5,
+      color: '#FFFFFF',
+      weight: 2,
+      fillColor: '#1B5E9E',
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(hoverLayer);
+
+    halo.bringToFront();
+    core.bringToFront();
+  }, [hasGps, activePoint, gpsData, activeMode, ftpWatts]);
+
+  const handleRecenter = useCallback(() => {
+    if (mapRef.current && gpsData) {
+      mapRef.current.fitBounds(gpsData.bounds, { padding: [28, 28] });
+    }
+  }, [gpsData]);
+
+  if (!gpsData) {
     return (
       <section className="route-map panel" aria-label="Mapa del recorrido">
         <div className="route-map-header">
@@ -238,8 +420,6 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
     );
   }
 
-  const startPt = projection.projected[0];
-  const endPt = projection.projected[projection.projected.length - 1];
   const hoveredTrackPoint = hoveredIndex !== null ? ride.points[hoveredIndex] : null;
 
   return (
@@ -271,96 +451,36 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
       </div>
 
       <div className="route-map-canvas-wrap">
-        <svg
-          viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-          className="route-map-svg"
-          onMouseMove={handleMouseMove}
-          onMouseLeave={() => onHoverIndex(null)}
-          role="img"
-          aria-label={`Recorrido GPS de ${ride.name}`}
-        >
-          <defs>
-            <pattern id="etapa-topo-grid" width="38" height="38" patternUnits="userSpaceOnUse">
-              <path
-                d="M 38 0 L 0 0 0 38"
-                fill="none"
-                stroke="#E8ECE4"
-                strokeWidth="0.8"
-              />
-            </pattern>
-          </defs>
+        <div
+          ref={mapContainerRef}
+          className="route-map-leaflet"
+          role="region"
+          aria-label={`Mapa interactivo del recorrido GPS de ${ride.name}`}
+        />
 
-          <rect x="0" y="0" width={SVG_W} height={SVG_H} fill="#FAFBF8" />
-          <rect x="0" y="0" width={SVG_W} height={SVG_H} fill="url(#etapa-topo-grid)" />
+        <div className="route-map-controls">
+          <div className="route-map-tile-switch" role="group" aria-label="Estilo de mapa base">
+            {(['voyager', 'topo'] as TileStyle[]).map((styleKey) => (
+              <button
+                key={styleKey}
+                type="button"
+                className={`route-tile-btn ${tileStyle === styleKey ? 'is-active' : ''}`}
+                onClick={() => setTileStyle(styleKey)}
+              >
+                {TILE_LAYERS[styleKey].label}
+              </button>
+            ))}
+          </div>
 
-          {/* Subtle topographic contour ellipses */}
-          <ellipse
-            cx={SVG_W * 0.5}
-            cy={SVG_H * 0.5}
-            rx={SVG_W * 0.42}
-            ry={SVG_H * 0.36}
-            fill="none"
-            stroke="#EFF2EC"
-            strokeWidth="1.2"
-            strokeDasharray="4 4"
-          />
-          <ellipse
-            cx={SVG_W * 0.52}
-            cy={SVG_H * 0.48}
-            rx={SVG_W * 0.28}
-            ry={SVG_H * 0.22}
-            fill="none"
-            stroke="#EFF2EC"
-            strokeWidth="1.2"
-          />
-
-          {/* Casing stroke for Alpine legibility */}
-          <polyline
-            points={polylinePoints}
-            fill="none"
-            stroke="#FFFFFF"
-            strokeWidth="6.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity="0.9"
-          />
-
-          {/* Colored telemetry segments */}
-          {segments.map((seg, i) => (
-            <line
-              key={i}
-              x1={seg.x1}
-              y1={seg.y1}
-              x2={seg.x2}
-              y2={seg.y2}
-              stroke={seg.color}
-              strokeWidth="3.4"
-              strokeLinecap="round"
-            />
-          ))}
-
-          {/* Start marker */}
-          <g transform={`translate(${startPt.x}, ${startPt.y})`}>
-            <circle r="6" fill="#2D7D5F" stroke="#FFFFFF" strokeWidth="2" />
-          </g>
-
-          {/* Finish marker */}
-          <g transform={`translate(${endPt.x}, ${endPt.y})`}>
-            <circle r="6" fill="#14191F" stroke="#FFFFFF" strokeWidth="2" />
-          </g>
-
-          {/* Synchronized hover cursor */}
-          {activePoint && (
-            <g transform={`translate(${activePoint.x}, ${activePoint.y})`}>
-              <circle r="11" fill="rgba(27, 94, 158, 0.22)" />
-              <circle r="5.5" fill="#1B5E9E" stroke="#FFFFFF" strokeWidth="2" />
-            </g>
-          )}
-        </svg>
-
-        <div className="route-map-compass" aria-hidden="true">
-          <Compass size={13} />
-          <span>N</span>
+          <button
+            type="button"
+            className="route-recenter-btn"
+            onClick={handleRecenter}
+            title="Centrar recorrido en el mapa"
+          >
+            <LocateFixed size={13} aria-hidden="true" />
+            <span>Centrar</span>
+          </button>
         </div>
 
         {hoveredTrackPoint && (
@@ -390,9 +510,9 @@ export function RouteMap({ ride, hoveredIndex, onHoverIndex, ftpWatts }: RouteMa
 
         {activeMode === 'elevation' ? (
           <div className="route-map-scale mono">
-            <span>{Math.round(projection.minEle)} m</span>
+            <span>{Math.round(gpsData.minEle)} m</span>
             <span className="route-gradient-bar" />
-            <span>{Math.round(projection.maxEle)} m</span>
+            <span>{Math.round(gpsData.maxEle)} m</span>
           </div>
         ) : (
           <div className="route-map-scale mono">
