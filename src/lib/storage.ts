@@ -4,6 +4,7 @@ import type {
   HrZoneMethod,
   PowerZoneMethod,
   Ride,
+  RideSplit,
   ZoneDefinition,
 } from '../types/ride';
 import { getPresetHrZones, getPresetPowerZones } from './analytics';
@@ -45,7 +46,16 @@ function openDatabase(): Promise<IDBDatabase> {
 }
 
 /**
+ * Filters ride splits to keep only genuine laps marked on the recording device.
+ */
+export function getDeviceSplits(splits: RideSplit[] | undefined): RideSplit[] {
+  if (!Array.isArray(splits)) return [];
+  return splits.filter((split) => split.origin === 'device');
+}
+
+/**
  * Loads persisted rides from IndexedDB, returning [] if none are stored yet.
+ * Drops legacy synthetic 5 km splits without `origin: 'device'` while preserving rides.
  */
 export async function loadRides(): Promise<Ride[]> {
   try {
@@ -56,7 +66,13 @@ export async function loadRides(): Promise<Ride[]> {
       const req = store.get(RIDES_KEY);
       req.onsuccess = () => {
         const record = req.result as { id: string; rides?: Ride[] } | undefined;
-        resolve(Array.isArray(record?.rides) ? record.rides : []);
+        const rides = Array.isArray(record?.rides)
+          ? record.rides.map((ride) => ({
+              ...ride,
+              splits: getDeviceSplits(ride.splits),
+            }))
+          : [];
+        resolve(rides);
       };
       req.onerror = () => reject(req.error);
       tx.oncomplete = () => db.close();

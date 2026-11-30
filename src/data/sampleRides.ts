@@ -1,7 +1,7 @@
-import type { AthleteSettings, Ride, TrackPoint } from '../types/ride';
+import type { AthleteSettings, Ride, RideSplit, TrackPoint } from '../types/ride';
 import {
+  computeElevationGain,
   computeRideSummary,
-  computeSplits,
   haversineDistanceM,
   populatePointGrades,
 } from '../lib/analytics';
@@ -60,6 +60,80 @@ function buildTrackFromSamples(samples: SegmentSample[]): TrackPoint[] {
   return populatePointGrades(points);
 }
 
+interface DeviceLapDef {
+  label: string;
+  startSec: number;
+  endSec: number;
+  trigger?: string;
+}
+
+function buildDeviceSplitsFromIntervals(
+  points: TrackPoint[],
+  defs: DeviceLapDef[],
+): RideSplit[] {
+  const splits: RideSplit[] = [];
+
+  for (const def of defs) {
+    const slice = points.filter((p) => p.timeSec >= def.startSec && p.timeSec <= def.endSec);
+    if (slice.length < 2) continue;
+
+    const distanceM = Math.max(0, Math.round(slice[slice.length - 1].distanceM - slice[0].distanceM));
+    let movingSec = 0;
+    let pSum = 0;
+    let pTime = 0;
+    let hrSum = 0;
+    let hrTime = 0;
+    let cadSum = 0;
+    let cadTime = 0;
+
+    for (let i = 1; i < slice.length; i++) {
+      const dt = slice[i].timeSec - slice[i - 1].timeSec;
+      if (!Number.isFinite(dt) || dt <= 0 || dt > 30) continue;
+      movingSec += dt;
+
+      if (typeof slice[i].powerW === 'number' && Number.isFinite(slice[i].powerW)) {
+        pSum += slice[i].powerW! * dt;
+        pTime += dt;
+      }
+      if (typeof slice[i].heartRateBpm === 'number' && Number.isFinite(slice[i].heartRateBpm)) {
+        hrSum += slice[i].heartRateBpm! * dt;
+        hrTime += dt;
+      }
+      if (typeof slice[i].cadenceRpm === 'number' && Number.isFinite(slice[i].cadenceRpm)) {
+        cadSum += slice[i].cadenceRpm! * dt;
+        cadTime += dt;
+      }
+    }
+
+    const durationSec = Math.max(
+      1,
+      Math.round(movingSec || slice[slice.length - 1].timeSec - slice[0].timeSec),
+    );
+    const avgSpeedKmh =
+      distanceM > 0 && durationSec > 0
+        ? Number(((distanceM / 1000) / (durationSec / 3600)).toFixed(1))
+        : 0;
+    const elevationGainM = computeElevationGain(slice, 1.2);
+    const index = splits.length + 1;
+
+    splits.push({
+      index,
+      label: def.label,
+      distanceM,
+      durationSec,
+      avgSpeedKmh,
+      elevationGainM,
+      avgPowerW: pTime > 0 ? Math.round(pSum / pTime) : undefined,
+      avgHrBpm: hrTime > 0 ? Math.round(hrSum / hrTime) : undefined,
+      avgCadenceRpm: cadTime > 0 ? Math.round(cadSum / cadTime) : undefined,
+      origin: 'device',
+      trigger: def.trigger ?? 'manual',
+    });
+  }
+
+  return splits;
+}
+
 function makeRide(
   id: string,
   name: string,
@@ -68,6 +142,7 @@ function makeRide(
   hourUtc: number,
   samples: SegmentSample[],
   settings: AthleteSettings,
+  deviceLapDefs?: DeviceLapDef[],
 ): Ride {
   const points = buildTrackFromSamples(samples);
   return {
@@ -78,7 +153,7 @@ function makeRide(
     location,
     summary: computeRideSummary(points, settings),
     points,
-    splits: computeSplits(points, 5),
+    splits: deviceLapDefs ? buildDeviceSplitsFromIntervals(points, deviceLapDefs) : [],
   };
 }
 
@@ -279,6 +354,16 @@ function generateIntervalosUmbral(settings: AthleteSettings): Ride {
     13,
     samples,
     settings,
+    [
+      { label: 'Calentamiento', startSec: 0, endSec: 720, trigger: 'manual' },
+      { label: 'Intervalo 1', startSec: 720, endSec: 1440, trigger: 'manual' },
+      { label: 'Recuperación 1', startSec: 1440, endSec: 1740, trigger: 'manual' },
+      { label: 'Intervalo 2', startSec: 1740, endSec: 2460, trigger: 'manual' },
+      { label: 'Recuperación 2', startSec: 2460, endSec: 2760, trigger: 'manual' },
+      { label: 'Intervalo 3', startSec: 2760, endSec: 3480, trigger: 'manual' },
+      { label: 'Recuperación 3', startSec: 3480, endSec: 3780, trigger: 'manual' },
+      { label: 'Enfriamiento', startSec: 3780, endSec: Number.POSITIVE_INFINITY, trigger: 'manual' },
+    ],
   );
 }
 

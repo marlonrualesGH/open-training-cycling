@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import { Award, Flag } from 'lucide-react';
 import { computePeakEfforts } from '../lib/analytics';
+import { getDeviceSplits } from '../lib/storage';
 import { AthleteSettings, Ride } from '../types/ride';
 import './SplitsPanel.css';
 
@@ -21,16 +22,31 @@ function formatSplitDuration(seconds: number): string {
 }
 
 export function SplitsPanel({ ride, settings }: SplitsPanelProps) {
+  const deviceSplits = useMemo(() => getDeviceSplits(ride.splits), [ride.splits]);
+
   const peakEfforts = useMemo(
     () => (settings.hasPowerMeter ? computePeakEfforts(ride.points, settings.weightKg) : []),
     [ride.points, settings.weightKg, settings.hasPowerMeter],
   );
 
+  const showPeakPower = settings.hasPowerMeter;
+  const showDeviceSplits = deviceSplits.length > 0;
+
+  if (!showPeakPower && !showDeviceSplits) {
+    return null;
+  }
+
   const hasPeakPower = peakEfforts.some((e) => e.watts !== undefined);
+  const sectionLabel =
+    showPeakPower && showDeviceSplits
+      ? 'Esfuerzos pico y parciales del ciclocomputador'
+      : showPeakPower
+        ? 'Esfuerzos pico de potencia'
+        : 'Parciales del ciclocomputador';
 
   return (
-    <section className="splits-panel panel" aria-label="Parciales y esfuerzos pico">
-      {settings.hasPowerMeter && (
+    <section className="splits-panel panel" aria-label={sectionLabel}>
+      {showPeakPower && (
         <>
           <div className="splits-section-header">
             <div className="splits-title-group">
@@ -62,53 +78,53 @@ export function SplitsPanel({ ride, settings }: SplitsPanelProps) {
         </>
       )}
 
-      <div
-        className={`splits-section-header ${settings.hasPowerMeter ? 'is-table-header' : ''}`}
-      >
-        <div className="splits-title-group">
-          <Flag size={15} className="splits-icon-flag" aria-hidden="true" />
-          <h2 className="splits-title">Parciales por tramo (5 km)</h2>
-        </div>
-        <span className="splits-count mono">{ride.splits.length} tramos</span>
-      </div>
+      {showDeviceSplits && (
+        <>
+          <div className={`splits-section-header ${showPeakPower ? 'is-table-header' : ''}`}>
+            <div className="splits-title-group">
+              <Flag size={15} className="splits-icon-flag" aria-hidden="true" />
+              <h2 className="splits-title">Parciales del ciclocomputador</h2>
+            </div>
+            <span className="splits-count mono">
+              {deviceSplits.length} {deviceSplits.length === 1 ? 'parcial' : 'parciales'}
+            </span>
+          </div>
 
-      {ride.splits.length === 0 ? (
-        <div className="splits-empty">
-          No hay suficientes datos de distancia para generar parciales cada 5 km.
-        </div>
-      ) : (
-        <div className="splits-table-wrap">
-          <table className="splits-table">
-            <thead>
-              <tr>
-                <th>Km</th>
-                <th>Tiempo</th>
-                <th>Vel. media</th>
-                <th>Desnivel+</th>
-                {settings.hasPowerMeter && <th>Potencia</th>}
-                <th>FC</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ride.splits.map((split) => (
-                <tr key={split.index}>
-                  <td className="splits-col-label">{split.label}</td>
-                  <td className="mono">{formatSplitDuration(split.durationSec)}</td>
-                  <td className="mono">{split.avgSpeedKmh.toFixed(1)} km/h</td>
-                  <td className="mono splits-col-ele">+{Math.round(split.elevationGainM)} m</td>
-                  {settings.hasPowerMeter && (
-                    <td className="mono splits-col-power">
-                      {split.avgPowerW !== undefined ? `${Math.round(split.avgPowerW)} W` : '—'}
-                    </td>
-                  )}
-                  <td className="mono splits-col-hr">
-                    {split.avgHrBpm !== undefined ? `${Math.round(split.avgHrBpm)} ppm` : '—'}
-                  </td>
+          <div className="splits-table-wrap">
+            <table className="splits-table">
+              <thead>
+                <tr>
+                  <th>Parcial</th>
+                  <th>Distancia</th>
+                  <th>Tiempo</th>
+                  <th>Vel. media</th>
+                  <th>Desnivel+</th>
+                  {settings.hasPowerMeter && <th>Potencia</th>}
+                  <th>FC</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {deviceSplits.map((split) => (
+                  <tr key={split.index}>
+                    <td className="splits-col-label">{split.label}</td>
+                    <td className="mono">{(split.distanceM / 1000).toFixed(2)} km</td>
+                    <td className="mono">{formatSplitDuration(split.durationSec)}</td>
+                    <td className="mono">{split.avgSpeedKmh.toFixed(1)} km/h</td>
+                    <td className="mono splits-col-ele">+{Math.round(split.elevationGainM)} m</td>
+                    {settings.hasPowerMeter && (
+                      <td className="mono splits-col-power">
+                        {split.avgPowerW !== undefined ? `${Math.round(split.avgPowerW)} W` : '—'}
+                      </td>
+                    )}
+                    <td className="mono splits-col-hr">
+                      {split.avgHrBpm !== undefined ? `${Math.round(split.avgHrBpm)} ppm` : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );
