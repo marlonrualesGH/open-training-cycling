@@ -1,11 +1,12 @@
 import FitParser from 'fit-file-parser';
-import type { AthleteSettings, Ride, TrackPoint } from '../types/ride';
+import type { AthleteSettings, Ride, RideSplit, RideSummary, TrackPoint } from '../types/ride';
 
 type ParsedFit = Awaited<ReturnType<FitParser['parseAsync']>>;
 type ParsedFitRecord = NonNullable<ParsedFit['records']>[number];
+type ParsedFitLap = NonNullable<ParsedFit['laps']>[number];
 import {
+  computeElevationGain,
   computeRideSummary,
-  computeSplits,
   downsampleTrackPoints,
   haversineDistanceM,
   populatePointGrades,
@@ -56,6 +57,177 @@ function formatFitRideName(fileName: string, parsed: ParsedFit): string {
     return `Salida ${sessionName}`;
   }
   return 'Salida FIT';
+}
+
+function computeAverageFromPoints(
+  points: TrackPoint[],
+  accessor: (p: TrackPoint) => number | undefined,
+): number | undefined {
+  let weightedSum = 0;
+  let totalDt = 0;
+  let rawSum = 0;
+  let rawCount = 0;
+
+  for (let i = 0; i < points.length; i++) {
+    const val = accessor(points[i]);
+    if (typeof val !== 'number' || !Number.isFinite(val)) continue;
+    rawSum += val;
+    rawCount += 1;
+
+    if (i > 0) {
+      const dt = points[i].timeSec - points[i - 1].timeSec;
+      if (Number.isFinite(dt) && dt > 0 && dt <= 30) {
+        weightedSum += val * dt;
+        totalDt += dt;
+      }
+    }
+  }
+
+  if (totalDt > 0) return Math.round(weightedSum / totalDt);
+  if (rawCount > 0) return Math.round(rawSum / rawCount);
+  return undefined;
+}
+
+function isWholeRideLap(split: RideSplit, summary: RideSummary): boolean {
+  const totalDistM = summary.distanceKm * 1000;
+  return (
+    (totalDistM > 0 && split.distanceM / totalDistM >= 0.95) ||
+    (summary.movingTimeSec > 0 && split.durationSec / summary.movingTimeSec >= 0.95) ||
+    (summary.elapsedTimeSec > 0 && split.durationSec / summary.elapsedTimeSec >= 0.95)
+  );
+}
+
+/**
+ * Extracts real device laps recorded by the bike computer in a .FIT file.
+ * Discards single full-ride default laps emitted at session end.
+ */
+function extractFitLaps(
+  parsed: ParsedFit,
+  points: TrackPoint[],
+  firstTimeMs: number | undefined,
+  summary: RideSummary,
+): RideSplit[] {
+  const rawLaps: ParsedFitLap[] =
+    Array.isArray(parsed.laps) && parsed.laps.length > 0
+      ? parsed.laps
+      : (parsed.activity?.sessions?.flatMap((s) => s.laps ?? []) ??
+         parsed.sessions?.flatMap((s) => s.laps ?? []) ??
+         []);
+
+  if (rawLaps.length === 0) return [];
+
+  const validLaps: RideSplit[] = [];
+
+  for (const lap of rawLaps) {
+    const lapStartMs = parseTimestampMs(lap.start_time);
+    const lapEndMs = parseTimestampMs(lap.timestamp);
+    const rawDuration = lap.total_timer_time ?? lap.total_elapsed_time;
+
+    let durationSec = 0;
+    if (typeof rawDuration === 'number' && Number.isFinite(rawDuration) && rawDuration > 0) {
+      durationSec = Math.round(rawDuration);
+    } else if (lapStartMs !== undefined && lapEndMs !== undefined && lapEndMs > lapStartMs) {
+      durationSec = Math.round((lapEndMs - lapStartMs) / 1000);
+    }
+
+    let lapPoints: TrackPoint[] = [];
+    if (firstTimeMs !== undefined && lapStartMs !== undefined) {
+      const startSec = Math.max(0, (lapStartMs - firstTimeMs) / 1000);
+      const endSec =
+        lapEndMs !== undefined && lapEndMs > lapStartMs
+          ? (lapEndMs - firstTimeMs) / 1000
+          : startSec + durationSec;
+      lapPoints = points.filter((p) => p.timeSec >= startSec - 0.5 && p.timeSec <= endSec + 0.5);
+    }
+
+    const fallbackDistM =
+      lapPoints.length >= 2
+        ? Math.max(0, Math.round(lapPoints[lapPoints.length - 1].distanceM - lapPoints[0].distanceM))
+        : 0;
+    const distanceM =
+      typeof lap.total_distance === 'number' && Number.isFinite(lap.total_distance) && lap.total_distance >= 0
+        ? Math.round(lap.total_distance)
+        : fallbackDistM;
+
+    if (durationSec < 1 || (durationSec < 2 && distanceM < 10)) {
+      continue;
+    }
+
+    const rawSpeed = lap.enhanced_avg_speed ?? lap.avg_speed;
+    const avgSpeedKmh =
+      typeof rawSpeed === 'number' && Number.isFinite(rawSpeed) && rawSpeed >= 0 && rawSpeed <= 120
+        ? Number(rawSpeed.toFixed(1))
+        : distanceM > 0 && durationSec > 0
+          ? Number(((distanceM / 1000) / (durationSec / 3600)).toFixed(1))
+          : 0;
+
+    const elevationGainM =
+      typeof lap.total_ascent === 'number' && Number.isFinite(lap.total_ascent) && lap.total_ascent >= 0
+        ? Math.round(lap.total_ascent)
+        : lapPoints.length >= 2
+          ? computeElevationGain(lapPoints, 1.2)
+          : 0;
+
+    const avgPowerW =
+      typeof lap.avg_power === 'number' &&
+      Number.isFinite(lap.avg_power) &&
+      lap.avg_power >= 0 &&
+      lap.avg_power <= 2800
+        ? Math.round(lap.avg_power)
+        : computeAverageFromPoints(lapPoints, (p) => p.powerW);
+
+    const avgHrBpm =
+      typeof lap.avg_heart_rate === 'number' &&
+      Number.isFinite(lap.avg_heart_rate) &&
+      lap.avg_heart_rate > 25 &&
+      lap.avg_heart_rate <= 245
+        ? Math.round(lap.avg_heart_rate)
+        : computeAverageFromPoints(lapPoints, (p) => p.heartRateBpm);
+
+    const fracCad =
+      typeof lap.avg_fractional_cadence === 'number' && Number.isFinite(lap.avg_fractional_cadence)
+        ? lap.avg_fractional_cadence
+        : 0;
+    const avgCadenceRpm =
+      typeof lap.avg_cadence === 'number' &&
+      Number.isFinite(lap.avg_cadence) &&
+      lap.avg_cadence >= 0 &&
+      lap.avg_cadence <= 220
+        ? Math.round(lap.avg_cadence + fracCad)
+        : computeAverageFromPoints(lapPoints, (p) => p.cadenceRpm);
+
+    const trigger =
+      typeof lap.lap_trigger === 'string' && lap.lap_trigger.trim()
+        ? lap.lap_trigger.trim()
+        : undefined;
+
+    const index = validLaps.length + 1;
+    validLaps.push({
+      index,
+      label: `Parcial ${index}`,
+      distanceM,
+      durationSec,
+      avgSpeedKmh,
+      elevationGainM,
+      avgPowerW,
+      avgHrBpm,
+      avgCadenceRpm,
+      origin: 'device',
+      trigger,
+    });
+  }
+
+  if (validLaps.length === 0) return [];
+  if (validLaps.length === 1) {
+    const only = validLaps[0];
+    const triggerLower = only.trigger?.toLowerCase();
+    if (triggerLower !== 'manual' || isWholeRideLap(only, summary)) {
+      return [];
+    }
+    return [only];
+  }
+
+  return validLaps;
 }
 
 /**
@@ -207,10 +379,11 @@ export async function parseFitFile(
 
   const withGrades = populatePointGrades(fullPoints);
   const summary = computeRideSummary(withGrades, settings);
-  const splits = computeSplits(withGrades, 5);
   const points = downsampleTrackPoints(withGrades, 2000);
 
   const sessionStartMs = parseTimestampMs(parsed.sessions?.[0]?.start_time);
+  const firstTrackMs = firstTimeMs ?? sessionStartMs;
+  const splits = extractFitLaps(parsed, withGrades, firstTrackMs, summary);
   const dateIso =
     firstTimeMs !== undefined
       ? new Date(firstTimeMs).toISOString()

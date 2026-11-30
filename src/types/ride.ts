@@ -13,13 +13,16 @@ export interface TrackPoint {
 
 export interface RideSplit {
   index: number;
-  label: string;          // e.g. "Km 0–5"
+  label: string;          // e.g. "Parcial 1", "Intervalo 1"
   distanceM: number;
   durationSec: number;
   avgSpeedKmh: number;
   elevationGainM: number;
   avgPowerW?: number;
   avgHrBpm?: number;
+  avgCadenceRpm?: number;
+  origin?: 'device' | 'synthetic';
+  trigger?: string;
 }
 
 export interface RideSummary {

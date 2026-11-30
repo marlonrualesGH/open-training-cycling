@@ -1,7 +1,6 @@
-import type { AthleteSettings, Ride, RideSummary, TrackPoint } from '../types/ride';
+import type { AthleteSettings, Ride, RideSplit, RideSummary, TrackPoint } from '../types/ride';
 import {
   computeRideSummary,
-  computeSplits,
   downsampleTrackPoints,
   populatePointGrades,
 } from './analytics';
@@ -85,6 +84,19 @@ interface StravaStreamsResponse {
   heartrate?: StravaStream<number>;
   cadence?: StravaStream<number>;
   velocity_smooth?: StravaStream<number>;
+}
+
+interface StravaLap {
+  id?: number;
+  name?: string;
+  elapsed_time?: number;
+  moving_time?: number;
+  distance?: number;
+  total_elevation_gain?: number;
+  average_speed?: number;
+  average_watts?: number;
+  average_heartrate?: number;
+  average_cadence?: number;
 }
 
 export class StravaApiError extends Error {
@@ -450,6 +462,94 @@ function buildFallbackSummary(activity: StravaActivitySummary): RideSummary {
   };
 }
 
+async function fetchStravaActivityLaps(
+  accessToken: string,
+  activityId: number,
+): Promise<RideSplit[]> {
+  try {
+    const response = await fetch(`${STRAVA_API_BASE}/activities/${activityId}/laps`, {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+    if (!response.ok) return [];
+
+    const rawLaps = (await response.json()) as StravaLap[];
+    if (!Array.isArray(rawLaps) || rawLaps.length < 2) {
+      return [];
+    }
+
+    const validLaps: RideSplit[] = [];
+    for (const lap of rawLaps) {
+      const distanceM =
+        typeof lap.distance === 'number' && Number.isFinite(lap.distance) && lap.distance >= 0
+          ? Math.round(lap.distance)
+          : 0;
+      const rawDuration = lap.moving_time ?? lap.elapsed_time ?? 0;
+      const durationSec =
+        typeof rawDuration === 'number' && Number.isFinite(rawDuration) && rawDuration > 0
+          ? Math.round(rawDuration)
+          : 0;
+
+      if (durationSec < 1 || (durationSec < 2 && distanceM < 10)) {
+        continue;
+      }
+
+      const avgSpeedKmh =
+        typeof lap.average_speed === 'number' && Number.isFinite(lap.average_speed) && lap.average_speed >= 0
+          ? Number((lap.average_speed * 3.6).toFixed(1))
+          : distanceM > 0 && durationSec > 0
+            ? Number(((distanceM / 1000) / (durationSec / 3600)).toFixed(1))
+            : 0;
+
+      const elevationGainM =
+        typeof lap.total_elevation_gain === 'number' &&
+        Number.isFinite(lap.total_elevation_gain) &&
+        lap.total_elevation_gain >= 0
+          ? Math.round(lap.total_elevation_gain)
+          : 0;
+
+      const avgPowerW =
+        typeof lap.average_watts === 'number' && Number.isFinite(lap.average_watts)
+          ? Math.round(lap.average_watts)
+          : undefined;
+
+      const avgHrBpm =
+        typeof lap.average_heartrate === 'number' &&
+        Number.isFinite(lap.average_heartrate) &&
+        lap.average_heartrate > 25
+          ? Math.round(lap.average_heartrate)
+          : undefined;
+
+      const avgCadenceRpm =
+        typeof lap.average_cadence === 'number' && Number.isFinite(lap.average_cadence)
+          ? Math.round(lap.average_cadence)
+          : undefined;
+
+      const index = validLaps.length + 1;
+      const rawName = typeof lap.name === 'string' ? lap.name.trim() : '';
+      const label = rawName && !/^lap\s+\d+$/i.test(rawName) ? rawName : `Parcial ${index}`;
+
+      validLaps.push({
+        index,
+        label,
+        distanceM,
+        durationSec,
+        avgSpeedKmh,
+        elevationGainM,
+        avgPowerW,
+        avgHrBpm,
+        avgCadenceRpm,
+        origin: 'device',
+      });
+    }
+
+    return validLaps.length >= 2 ? validLaps : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function importStravaActivity(
   accessToken: string,
   activity: StravaActivitySummary,
@@ -499,7 +599,7 @@ export async function importStravaActivity(
     }
   }
 
-  const splits = points.length > 0 ? computeSplits(points) : [];
+  const splits = await fetchStravaActivityLaps(token, activity.id);
   const storedPoints = points.length > 2000 ? downsampleTrackPoints(points, 2000) : points;
   const locationParts = [
     activity.location_city,

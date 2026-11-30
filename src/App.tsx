@@ -4,7 +4,14 @@ import { createSampleRides } from './data/sampleRides';
 import { computeRideSummary } from './lib/analytics';
 import { parseFitFile } from './lib/parseFit';
 import { parseGpxFile } from './lib/parseGpx';
-import { DEFAULT_ATHLETE_SETTINGS, loadRides, loadSettings, saveRides, saveSettings } from './lib/storage';
+import {
+  DEFAULT_ATHLETE_SETTINGS,
+  getDeviceSplits,
+  loadRides,
+  loadSettings,
+  saveRides,
+  saveSettings,
+} from './lib/storage';
 import { AthleteSettings, Ride } from './types/ride';
 import { AthleteSettingsModal } from './components/AthleteSettingsModal';
 import { AppView, Header } from './components/Header';
@@ -230,6 +237,12 @@ export function App() {
 
   const existingIds = useMemo(() => rides.map((r) => r.id), [rides]);
 
+  const hasSplitsPanelContent = useMemo(() => {
+    if (!selectedRide) return false;
+    if (settings.hasPowerMeter) return true;
+    return getDeviceSplits(selectedRide.splits).length > 0;
+  }, [selectedRide, settings.hasPowerMeter]);
+
   return (
     <div className="etapa-shell">
       <Header
@@ -414,9 +427,9 @@ export function App() {
                 />
               </div>
 
-              <div className="etapa-detail-grid">
+              <div className={`etapa-detail-grid ${hasSplitsPanelContent ? '' : 'is-single'}`}>
                 <ZonesPanel ride={selectedRide} settings={settings} />
-                <SplitsPanel ride={selectedRide} settings={settings} />
+                {hasSplitsPanelContent && <SplitsPanel ride={selectedRide} settings={settings} />}
               </div>
             </>
           )}

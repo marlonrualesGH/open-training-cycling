@@ -179,6 +179,16 @@ table th {
   gap: var(--space-3);
 }
 
+.etapa-detail-grid.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 561px) {
+  .etapa-detail-grid.is-single .zone-row {
+    grid-template-columns: minmax(210px, 280px) minmax(0, 1fr) 104px;
+  }
+}
+
 @media (max-width: 1180px) {
   .etapa-layout {
     grid-template-columns: 236px minmax(0, 1fr);
