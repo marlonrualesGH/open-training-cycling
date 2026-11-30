@@ -1,3 +1,5 @@
+import type { HrCustomBasis } from './ride';
+
 export type WorkoutTargetMetric = 'power' | 'hr';
 
 export type WorkoutBlockType =
@@ -8,7 +10,7 @@ export type WorkoutBlockType =
   | 'cooldown'
   | 'repeats';
 
-export type WorkoutZoneId = 'Z1' | 'Z2' | 'Z3' | 'Z4' | 'Z5' | 'Z6';
+export type WorkoutZoneId = string;
 
 export interface WorkoutStep {
   id: string;
@@ -28,6 +30,7 @@ export interface StructuredWorkout {
   description: string;
   sport: 'cycling';
   targetMetric: WorkoutTargetMetric;
+  hrBasis?: HrCustomBasis;
   createdAtIso: string;
   updatedAtIso: string;
   steps: WorkoutStep[];
@@ -41,12 +44,14 @@ export interface WorkoutZoneDefinition {
   maxPct: number;
   defaultMinPct: number;
   defaultMaxPct: number;
+  rangeLabel: string;
 }
 
 export interface WorkoutZoneDistribution {
   id: WorkoutZoneId;
   name: string;
   color: string;
+  rangeLabel: string;
   seconds: number;
   pct: number;
 }
