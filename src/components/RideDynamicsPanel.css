@@ -1,324 +1,98 @@
-.dynamics-panel {
+.dyn-section {
+  padding: 28px 0 8px;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  gap: 28px;
 }
 
-.dynamics-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--border-hairline);
-}
-
-.dynamics-title-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.dynamics-icon {
-  color: var(--accent-pine);
-  flex-shrink: 0;
-}
-
-.dynamics-title {
-  font-size: 13.5px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.dynamics-header-chips {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.dynamics-chip-sep {
-  color: var(--text-muted);
-}
-
-.dynamics-body {
+.dyn-section.is-wide {
   display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.25fr);
-  gap: 16px;
-  padding: 14px 16px;
-  align-items: stretch;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  column-gap: 40px;
+  align-items: start;
 }
 
-.dynamics-terrain-col {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.dyn-col {
   min-width: 0;
-  padding-right: 16px;
-  border-right: 1px solid var(--border-hairline);
 }
 
-.dynamics-col-head {
+.terrain-bar {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 4px 10px;
+  height: 10px;
+  gap: 2px;
+  margin: 4px 0 12px;
+  background: var(--bg-subtle);
 }
 
-.dynamics-col-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.dynamics-col-note {
-  font-size: 10.5px;
-  color: var(--text-muted);
-}
-
-.dynamics-terrain-bar {
-  display: flex;
-  width: 100%;
-  height: 22px;
-  border-radius: 6px;
-  overflow: hidden;
-  background-color: var(--bg-subtle);
-  gap: 1.5px;
-}
-
-.dynamics-terrain-seg {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.terrain-bar span {
+  display: block;
   height: 100%;
-  color: #FFFFFF;
-  font-size: 10.5px;
-  font-weight: 700;
 }
 
-.dynamics-terrain-seg.is-climb {
-  background-color: var(--terrain-climb);
-}
-
-.dynamics-terrain-seg.is-flat {
-  background-color: var(--terrain-flat);
-}
-
-.dynamics-terrain-seg.is-descent {
-  background-color: var(--terrain-descent);
-}
-
-.dynamics-terrain-table-wrap {
-  overflow-x: auto;
-}
-
-.dynamics-terrain-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-
-.dynamics-terrain-table thead th {
-  padding: 6px 6px;
-  text-align: right;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-  border-bottom: 1px solid var(--border-hairline);
-  white-space: nowrap;
-}
-
-.dynamics-terrain-table thead th:first-child {
-  text-align: left;
-  padding-left: 0;
-}
-
-.dynamics-terrain-table thead th:last-child {
-  padding-right: 0;
-}
-
-.dynamics-terrain-table tbody td {
-  padding: 8px 6px;
-  text-align: right;
-  color: var(--text-primary);
-  border-bottom: 1px solid var(--border-hairline);
-  white-space: nowrap;
-}
-
-.dynamics-terrain-table tbody tr:last-child td {
-  border-bottom: none;
-}
-
-.dynamics-terrain-table tbody td:last-child {
-  padding-right: 0;
-  font-weight: 600;
-}
-
-.dynamics-terrain-name {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  text-align: left !important;
-  padding-left: 0 !important;
-  font-weight: 600;
-}
-
-.dynamics-terrain-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
-  flex-shrink: 0;
-}
-
-.dynamics-terrain-dot.is-climb {
-  background-color: var(--terrain-climb);
-}
-
-.dynamics-terrain-dot.is-flat {
-  background-color: var(--terrain-flat);
-}
-
-.dynamics-terrain-dot.is-descent {
-  background-color: var(--terrain-descent);
-}
-
-.dynamics-terrain-pct {
-  margin-left: auto;
-  padding-left: 6px;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-/* Right column: 3x2 advanced metrics */
-.dynamics-metrics-grid {
+.terrain-legend {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
+  gap: 12px;
+}
+
+.terrain-lbl {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.terrain-legend b {
+  display: block;
+  font-weight: 500;
+  font-size: 17px;
+  color: var(--ink);
+  margin: 2px 0;
+}
+
+.terrain-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.dyn-kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 20px;
+}
+
+.dyn-kv > div {
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
   min-width: 0;
 }
 
-.dynamics-metric-card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 4px;
-  padding: 10px 11px;
-  border-radius: var(--radius-md);
-  border: 1px solid var(--border-hairline);
-  background-color: #FAFBF8;
-  min-width: 0;
+.dyn-kv dt {
+  color: var(--ink-3);
+  font-size: 12px;
 }
 
-.dynamics-metric-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  min-width: 0;
+.dyn-kv dd {
+  font-weight: 500;
+  font-size: 17px;
+  color: var(--ink);
+  margin-top: 2px;
 }
 
-.dynamics-metric-label {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-secondary);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dynamics-metric-tag {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--text-muted);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.dynamics-decouple-pill {
-  padding: 1px 6px;
-  border-radius: var(--radius-pill);
-  font-size: 10px;
-  font-weight: 700;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.dynamics-decouple-pill.is-stable {
-  background-color: rgba(45, 125, 95, 0.12);
-  color: #216149;
-}
-
-.dynamics-decouple-pill.is-moderate {
-  background-color: rgba(201, 122, 22, 0.14);
-  color: #9E5C0A;
-}
-
-.dynamics-decouple-pill.is-high {
-  background-color: rgba(200, 62, 59, 0.12);
-  color: #A32825;
-}
-
-.dynamics-metric-value {
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-  line-height: 1.15;
-  color: var(--text-primary);
-}
-
-.dynamics-metric-value span {
+.dyn-kv-note {
+  display: block;
   font-size: 11.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  color: var(--ink-3);
+  margin-top: 2px;
 }
 
-.dynamics-metric-value.is-cobalt {
-  color: var(--accent-cobalt);
+.dyn-peaks-head {
+  padding-top: 0;
 }
 
-.dynamics-metric-value.is-ochre {
-  color: var(--accent-ochre);
-}
-
-.dynamics-metric-value.is-crimson {
-  color: var(--accent-crimson);
-}
-
-.dynamics-metric-sub {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 3px 5px;
-  font-size: 10.5px;
-  color: var(--text-secondary);
-}
-
-@media (max-width: 1040px) {
-  .dynamics-body {
+@media (max-width: 1100px) {
+  .dyn-section.is-wide {
     grid-template-columns: minmax(0, 1fr);
-    gap: 14px;
-  }
-
-  .dynamics-terrain-col {
-    padding-right: 0;
-    padding-bottom: 12px;
-    border-right: none;
-    border-bottom: 1px solid var(--border-hairline);
-  }
-}
-
-@media (max-width: 720px) {
-  .dynamics-metrics-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 480px) {
-  .dynamics-metrics-grid {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 28px;
   }
 }

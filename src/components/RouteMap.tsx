@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import { Bike, LocateFixed, MapPin } from 'lucide-react';
+import { Bike, LocateFixed } from 'lucide-react';
+import { DetectedClimb, formatDurationShort, formatEs } from '../lib/rideInsights';
 import { Ride } from '../types/ride';
+import { ThemeMode } from './Header';
 import './RouteMap.css';
 
 interface RouteMapProps {
@@ -11,9 +13,11 @@ interface RouteMapProps {
   onHoverIndex: (idx: number | null) => void;
   ftpWatts: number;
   hasPowerMeter?: boolean;
+  theme: ThemeMode;
+  highlightedClimb?: DetectedClimb | null;
 }
 
-type ColorMode = 'elevation' | 'power';
+type ColorMode = 'ink' | 'grade' | 'power';
 type TileStyle = 'osm' | 'cyclosm' | 'topo';
 
 interface GpsPoint {
@@ -22,6 +26,7 @@ interface GpsPoint {
   lon: number;
   elevationM?: number;
   powerW?: number;
+  gradePct?: number;
 }
 
 interface TileLayerConfig {
@@ -39,14 +44,14 @@ const TILE_LAYERS: Record<TileStyle, TileLayerConfig> = {
     label: 'Mapa',
     url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors',
+      '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>',
     maxZoom: 19,
   },
   cyclosm: {
     label: 'Ciclismo',
     url: 'https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png',
     attribution:
-      '&copy; OpenStreetMap contributors · <a href="https://www.cyclosm.org" target="_blank" rel="noreferrer">CyclOSM</a>',
+      '&copy; OSM · <a href="https://www.cyclosm.org" target="_blank" rel="noreferrer">CyclOSM</a>',
     subdomains: 'abc',
     maxZoom: 20,
   },
@@ -54,7 +59,7 @@ const TILE_LAYERS: Record<TileStyle, TileLayerConfig> = {
     label: 'Topo',
     url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
     attribution:
-      '&copy; OpenStreetMap contributors, SRTM | &copy; <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a> (CC-BY-SA)',
+      '&copy; OSM, SRTM · <a href="https://opentopomap.org" target="_blank" rel="noreferrer">OpenTopoMap</a>',
     subdomains: 'abc',
     maxZoom: 17,
   },
@@ -63,7 +68,7 @@ const TILE_LAYERS: Record<TileStyle, TileLayerConfig> = {
 const OSMFR_FALLBACK_LAYER: Omit<TileLayerConfig, 'label'> = {
   url: 'https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png',
   attribution:
-    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> contributors · <a href="https://www.openstreetmap.fr" target="_blank" rel="noreferrer">OSM France</a>',
+    '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a> · OSM France',
   subdomains: 'abc',
   maxZoom: 20,
 };
@@ -81,37 +86,42 @@ function buildTileLayer(cfg: Omit<TileLayerConfig, 'label'>): L.TileLayer {
   return L.tileLayer(cfg.url, options);
 }
 
-function lerpColor(a: [number, number, number], b: [number, number, number], t: number): string {
-  const clamped = Math.max(0, Math.min(1, t));
-  const r = Math.round(a[0] + (b[0] - a[0]) * clamped);
-  const g = Math.round(a[1] + (b[1] - a[1]) * clamped);
-  const bl = Math.round(a[2] + (b[2] - a[2]) * clamped);
-  return `rgb(${r}, ${g}, ${bl})`;
+function resolveCssColors(vars: string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (typeof document === 'undefined') return out;
+  const probe = document.createElement('span');
+  probe.style.position = 'absolute';
+  probe.style.visibility = 'hidden';
+  probe.style.pointerEvents = 'none';
+  document.body.appendChild(probe);
+
+  for (const name of vars) {
+    probe.style.color = `var(${name})`;
+    out[name] = getComputedStyle(probe).color || '#16181d';
+  }
+
+  document.body.removeChild(probe);
+  return out;
 }
 
-function getElevationColor(t: number): string {
-  const pine: [number, number, number] = [45, 125, 95];
-  const ochre: [number, number, number] = [201, 122, 22];
-  const crimson: [number, number, number] = [200, 62, 59];
-  if (t < 0.5) return lerpColor(pine, ochre, t * 2);
-  return lerpColor(ochre, crimson, (t - 0.5) * 2);
+function getGradeBucketVar(gradePct: number | undefined): string {
+  const g = gradePct ?? 0;
+  if (g < 3) return '--g1';
+  if (g < 6) return '--g2';
+  if (g < 9) return '--g3';
+  if (g < 12) return '--g4';
+  return '--g5';
 }
 
-function getPowerColor(powerW: number | undefined, ftp: number): string {
-  if (powerW === undefined || ftp <= 0) return '#5A646E';
+function getPowerBucketVar(powerW: number | undefined, ftp: number): string {
+  if (powerW === undefined || ftp <= 0) return '--ink-3';
   const ratio = powerW / ftp;
-  if (ratio < 0.56) return '#86909A';
-  if (ratio < 0.76) return '#1B5E9E';
-  if (ratio < 0.91) return '#2D7D5F';
-  if (ratio < 1.06) return '#C97A16';
-  if (ratio < 1.21) return '#E05A2B';
-  return '#C83E3B';
-}
-
-function formatDuration(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  return h > 0 ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
+  if (ratio < 0.56) return '--z1';
+  if (ratio < 0.76) return '--z2';
+  if (ratio < 0.91) return '--z3';
+  if (ratio < 1.06) return '--z4';
+  if (ratio < 1.21) return '--z5';
+  return '--z6';
 }
 
 export function RouteMap({
@@ -120,21 +130,60 @@ export function RouteMap({
   onHoverIndex,
   ftpWatts,
   hasPowerMeter = true,
+  theme,
+  highlightedClimb = null,
 }: RouteMapProps) {
   const hasPower = useMemo(
     () => hasPowerMeter && ride.points.some((p) => p.powerW !== undefined && p.powerW > 0),
     [ride.points, hasPowerMeter],
   );
-  const [colorMode, setColorMode] = useState<ColorMode>('elevation');
+  const hasElevation = useMemo(
+    () => ride.points.some((p) => typeof p.elevationM === 'number' && Number.isFinite(p.elevationM)),
+    [ride.points],
+  );
+
+  const [colorMode, setColorMode] = useState<ColorMode>('ink');
   const [tileStyle, setTileStyle] = useState<TileStyle>('osm');
-  const activeMode: ColorMode = !hasPowerMeter || (colorMode === 'power' && !hasPower) ? 'elevation' : colorMode;
+
+  const activeMode: ColorMode =
+    colorMode === 'power' && (!hasPowerMeter || !hasPower)
+      ? 'ink'
+      : colorMode === 'grade' && !hasElevation
+        ? 'ink'
+        : colorMode;
 
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const climbLayerRef = useRef<L.LayerGroup | null>(null);
   const markerLayerRef = useRef<L.LayerGroup | null>(null);
   const hoverLayerRef = useRef<L.LayerGroup | null>(null);
+
+  const palette = useMemo(
+    () =>
+      resolveCssColors([
+        '--bg',
+        '--ink',
+        '--ink-2',
+        '--ink-3',
+        '--accent',
+        '--g1',
+        '--g2',
+        '--g3',
+        '--g4',
+        '--g5',
+        '--z1',
+        '--z2',
+        '--z3',
+        '--z4',
+        '--z5',
+        '--z6',
+      ]),
+    // Re-evaluate resolved RGB values whenever theme changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [theme],
+  );
 
   const gpsData = useMemo(() => {
     const gpsPoints: GpsPoint[] = [];
@@ -154,6 +203,7 @@ export function RouteMap({
           lon: pt.lon,
           elevationM: pt.elevationM,
           powerW: pt.powerW,
+          gradePct: pt.gradePct,
         });
         if (pt.elevationM !== undefined) {
           if (pt.elevationM < minEle) minEle = pt.elevationM;
@@ -210,7 +260,7 @@ export function RouteMap({
     return closest;
   }, [gpsData, hoveredIndex]);
 
-  // Initialize Leaflet map when GPS container mounts, tear down cleanly on unmount or indoor switch
+  // Initialize Leaflet map
   useEffect(() => {
     if (!hasGps || !mapContainerRef.current) return;
 
@@ -224,6 +274,7 @@ export function RouteMap({
 
     mapRef.current = map;
     routeLayerRef.current = L.layerGroup().addTo(map);
+    climbLayerRef.current = L.layerGroup().addTo(map);
     markerLayerRef.current = L.layerGroup().addTo(map);
     hoverLayerRef.current = L.layerGroup().addTo(map);
 
@@ -273,12 +324,13 @@ export function RouteMap({
       mapRef.current = null;
       tileLayerRef.current = null;
       routeLayerRef.current = null;
+      climbLayerRef.current = null;
       markerLayerRef.current = null;
       hoverLayerRef.current = null;
     };
   }, [hasGps]);
 
-  // Swap open-source tile layer when toggled, with automatic 2-step fallback on repeated tile errors
+  // Swap open-source tile layer with automatic fallback
   useEffect(() => {
     const map = mapRef.current;
     if (!hasGps || !map) return;
@@ -312,7 +364,11 @@ export function RouteMap({
       tileLayerRef.current = layer;
 
       const currentZoom = map.getZoom();
-      if (typeof currentZoom === 'number' && Number.isFinite(currentZoom) && currentZoom > layerCfg.maxZoom) {
+      if (
+        typeof currentZoom === 'number' &&
+        Number.isFinite(currentZoom) &&
+        currentZoom > layerCfg.maxZoom
+      ) {
         map.setZoom(layerCfg.maxZoom, { animate: false });
       }
 
@@ -357,7 +413,7 @@ export function RouteMap({
     };
   }, [hasGps, tileStyle]);
 
-  // Render route casing, colored segments, and start/finish markers
+  // Render route casing, line / colored segments, and start/finish markers
   useEffect(() => {
     const routeLayer = routeLayerRef.current;
     const markerLayer = markerLayerRef.current;
@@ -366,8 +422,9 @@ export function RouteMap({
     routeLayer.clearLayers();
     markerLayer.clearLayers();
 
-    const { gpsPoints, minEle, maxEle } = gpsData;
-    const eleSpan = Math.max(1, maxEle - minEle);
+    const { gpsPoints } = gpsData;
+    const bg = palette['--bg'] || '#ffffff';
+    const ink = palette['--ink'] || '#16181d';
     const step = gpsPoints.length > 500 ? Math.ceil(gpsPoints.length / 450) : 1;
 
     const sampledLatLngs: L.LatLngExpression[] = [];
@@ -379,67 +436,125 @@ export function RouteMap({
       sampledLatLngs.push([lastPt.lat, lastPt.lon]);
     }
 
-    // White casing for Alpine legibility
+    // Crisp casing matching active background
     L.polyline(sampledLatLngs, {
-      color: '#FFFFFF',
-      weight: 7,
-      opacity: 0.9,
+      color: bg,
+      weight: 6.5,
+      opacity: 0.92,
       lineCap: 'round',
       lineJoin: 'round',
       interactive: false,
     }).addTo(routeLayer);
 
-    // Colored telemetry segments
-    for (let i = 0; i < gpsPoints.length - 1; i += step) {
-      const a = gpsPoints[i];
-      const b = gpsPoints[Math.min(i + step, gpsPoints.length - 1)];
-      let color = '#1B5E9E';
-      if (activeMode === 'power') {
-        color = getPowerColor(a.powerW ?? b.powerW, ftpWatts);
-      } else if (a.elevationM !== undefined) {
-        color = getElevationColor((a.elevationM - minEle) / eleSpan);
-      }
+    if (activeMode === 'ink') {
+      L.polyline(sampledLatLngs, {
+        color: ink,
+        weight: 2.6,
+        opacity: 0.96,
+        lineCap: 'round',
+        lineJoin: 'round',
+        interactive: false,
+      }).addTo(routeLayer);
+    } else {
+      for (let i = 0; i < gpsPoints.length - 1; i += step) {
+        const a = gpsPoints[i];
+        const b = gpsPoints[Math.min(i + step, gpsPoints.length - 1)];
+        const token =
+          activeMode === 'power'
+            ? getPowerBucketVar(a.powerW ?? b.powerW, ftpWatts)
+            : getGradeBucketVar(b.gradePct ?? a.gradePct);
+        const color = palette[token] || ink;
 
-      L.polyline(
-        [
-          [a.lat, a.lon],
-          [b.lat, b.lon],
-        ],
-        {
-          color,
-          weight: 3.8,
-          opacity: 0.95,
-          lineCap: 'round',
-          interactive: false,
-        },
-      ).addTo(routeLayer);
+        L.polyline(
+          [
+            [a.lat, a.lon],
+            [b.lat, b.lon],
+          ],
+          {
+            color,
+            weight: 3.4,
+            opacity: 0.95,
+            lineCap: 'round',
+            interactive: false,
+          },
+        ).addTo(routeLayer);
+      }
     }
 
-    // Start and Finish markers
+    // Start (hollow ring) and Finish (solid ink) markers
     const startPt = gpsPoints[0];
     const startMarker = L.circleMarker([startPt.lat, startPt.lon], {
-      radius: 6,
-      color: '#FFFFFF',
+      radius: 5,
+      color: ink,
       weight: 2,
-      fillColor: '#2D7D5F',
+      fillColor: bg,
       fillOpacity: 1,
       interactive: false,
     }).addTo(markerLayer);
 
     const finishMarker = L.circleMarker([lastPt.lat, lastPt.lon], {
-      radius: 6,
-      color: '#FFFFFF',
-      weight: 2,
-      fillColor: '#14191F',
+      radius: 4.5,
+      color: bg,
+      weight: 1.5,
+      fillColor: ink,
       fillOpacity: 1,
       interactive: false,
     }).addTo(markerLayer);
 
     startMarker.bringToFront();
     finishMarker.bringToFront();
-  }, [hasGps, gpsData, activeMode, ftpWatts]);
+  }, [hasGps, gpsData, activeMode, ftpWatts, palette]);
 
-  // Auto-fit bounds whenever ride changes or map initializes for a GPS ride
+  // Highlight climb span synchronized from ClimbHighlights
+  useEffect(() => {
+    const climbLayer = climbLayerRef.current;
+    if (!hasGps || !climbLayer) return;
+
+    climbLayer.clearLayers();
+    if (!highlightedClimb) return;
+
+    const bg = palette['--bg'] || '#ffffff';
+    const accent = palette['--accent'] || '#d43f2f';
+
+    const slice = ride.points.slice(highlightedClimb.startIndex, highlightedClimb.endIndex + 1);
+    const coords: L.LatLngExpression[] = [];
+    for (const pt of slice) {
+      if (pt.lat !== undefined && pt.lon !== undefined && Number.isFinite(pt.lat) && Number.isFinite(pt.lon)) {
+        coords.push([pt.lat, pt.lon]);
+      }
+    }
+    if (coords.length < 2) return;
+
+    L.polyline(coords, {
+      color: bg,
+      weight: 8,
+      opacity: 0.9,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+    }).addTo(climbLayer);
+
+    L.polyline(coords, {
+      color: accent,
+      weight: 4.2,
+      opacity: 1,
+      lineCap: 'round',
+      lineJoin: 'round',
+      interactive: false,
+    }).addTo(climbLayer);
+
+    const summit = coords[coords.length - 1];
+    L.circleMarker(summit, {
+      radius: 5.5,
+      color: bg,
+      weight: 2,
+      fillColor: accent,
+      fillOpacity: 1,
+      interactive: false,
+    }).addTo(climbLayer);
+  }, [hasGps, highlightedClimb, ride.points, palette]);
+
+  // Auto-fit bounds on ride change
   useEffect(() => {
     const map = mapRef.current;
     const bounds = boundsRef.current;
@@ -457,27 +572,30 @@ export function RouteMap({
     hoverLayer.clearLayers();
     if (!activePoint) return;
 
+    const bg = palette['--bg'] || '#ffffff';
+    const accent = palette['--accent'] || '#d43f2f';
     const latLng: L.LatLngExpression = [activePoint.lat, activePoint.lon];
+
     const halo = L.circleMarker(latLng, {
       radius: 11,
       stroke: false,
-      fillColor: '#1B5E9E',
+      fillColor: accent,
       fillOpacity: 0.22,
       interactive: false,
     }).addTo(hoverLayer);
 
     const core = L.circleMarker(latLng, {
       radius: 5.5,
-      color: '#FFFFFF',
-      weight: 2,
-      fillColor: '#1B5E9E',
+      color: bg,
+      weight: 2.2,
+      fillColor: accent,
       fillOpacity: 1,
       interactive: false,
     }).addTo(hoverLayer);
 
     halo.bringToFront();
     core.bringToFront();
-  }, [hasGps, activePoint, gpsData, activeMode, ftpWatts]);
+  }, [hasGps, activePoint, palette]);
 
   const handleRecenter = useCallback(() => {
     if (mapRef.current && gpsData) {
@@ -487,32 +605,24 @@ export function RouteMap({
 
   if (!gpsData) {
     return (
-      <section className="route-map panel" aria-label="Mapa del recorrido">
-        <div className="route-map-header">
-          <div className="route-map-title-group">
-            <MapPin size={15} className="route-map-icon" aria-hidden="true" />
-            <h2 className="route-map-title">Trazado de etapa</h2>
-          </div>
+      <section className="route-section" aria-label="Mapa del recorrido">
+        <div className="sec-head">
+          <h2>Ruta</h2>
+          <span className="sec-note">Sesión sin señal GPS</span>
         </div>
-        <div className="route-map-indoor">
-          <div className="route-map-indoor-badge" aria-hidden="true">
-            <Bike size={24} />
-          </div>
-          <h3>Sesión en rodillo / sin señal GPS</h3>
+        <div className="route-indoor">
+          <Bike size={22} strokeWidth={1.6} aria-hidden="true" />
+          <strong>Sesión en rodillo / sin coordenadas</strong>
           <p>
             {hasPowerMeter
-              ? 'Esta salida no contiene coordenadas geográficas. La telemetría de potencia, frecuencia cardíaca y cadencia se muestra en el perfil sincronizado.'
-              : 'Esta salida no contiene coordenadas geográficas. La telemetría de frecuencia cardíaca, velocidad y cadencia se muestra en el perfil sincronizado.'}
+              ? 'La telemetría de potencia, frecuencia cardíaca y cadencia está disponible en el panel contiguo.'
+              : 'La telemetría de frecuencia cardíaca, velocidad y cadencia está disponible en el panel contiguo.'}
           </p>
-          <div className="route-map-indoor-stats tabular-nums">
-            <span>{formatDuration(ride.summary.movingTimeSec)}</span>
-            <span>·</span>
-            <span>{ride.summary.distanceKm.toFixed(1)} km</span>
+          <div className="route-indoor-stats tabular-nums">
+            <span>{formatDurationShort(ride.summary.movingTimeSec)}</span>
+            <span>{formatEs(ride.summary.distanceKm, 1)} km</span>
             {hasPowerMeter && ride.summary.avgPowerW !== undefined && (
-              <>
-                <span>·</span>
-                <span>{Math.round(ride.summary.avgPowerW)} W medios</span>
-              </>
+              <span>{formatEs(ride.summary.avgPowerW)} W medios</span>
             )}
           </div>
         </div>
@@ -523,27 +633,31 @@ export function RouteMap({
   const hoveredTrackPoint = hoveredIndex !== null ? ride.points[hoveredIndex] : null;
 
   return (
-    <section className="route-map panel" aria-label="Mapa del recorrido">
-      <div className="route-map-header">
-        <div className="route-map-title-group">
-          <MapPin size={15} className="route-map-icon" aria-hidden="true" />
-          <h2 className="route-map-title">Trazado topográfico</h2>
-        </div>
+    <section className="route-section" aria-label="Mapa del recorrido">
+      <div className="sec-head">
+        <h2>Ruta</h2>
 
-        <div className="route-map-mode-switch" role="group" aria-label="Color del trazado">
+        <div className="route-mode-switch" role="group" aria-label="Codificación de la ruta">
           <button
             type="button"
-            className={`route-mode-btn ${activeMode === 'elevation' ? 'is-active' : ''}`}
-            onClick={() => setColorMode('elevation')}
+            className={`route-mode-btn ${activeMode === 'ink' ? 'is-active' : ''}`}
+            onClick={() => setColorMode('ink')}
           >
-            Altitud
+            Trazo
           </button>
-          {hasPowerMeter && (
+          {hasElevation && (
+            <button
+              type="button"
+              className={`route-mode-btn ${activeMode === 'grade' ? 'is-active' : ''}`}
+              onClick={() => setColorMode('grade')}
+            >
+              Pendiente
+            </button>
+          )}
+          {hasPowerMeter && hasPower && (
             <button
               type="button"
               className={`route-mode-btn ${activeMode === 'power' ? 'is-active' : ''}`}
-              disabled={!hasPower}
-              title={hasPower ? 'Colorear por zonas de potencia' : 'Sin datos de potencia'}
               onClick={() => setColorMode('power')}
             >
               Potencia
@@ -552,17 +666,17 @@ export function RouteMap({
         </div>
       </div>
 
-      <div className="route-map-canvas-wrap">
+      <div className="route-frame">
         <div
           ref={mapContainerRef}
-          className="route-map-leaflet"
+          className="route-leaflet"
           data-tile-style={tileStyle}
           role="region"
-          aria-label={`Mapa interactivo del recorrido GPS de ${ride.name}`}
+          aria-label={`Mapa interactivo de ${ride.name}`}
         />
 
-        <div className="route-map-controls">
-          <div className="route-map-tile-switch" role="group" aria-label="Estilo de mapa base">
+        <div className="route-overlay-controls">
+          <div className="route-tile-switch" role="group" aria-label="Estilo de mapa base">
             {TILE_STYLE_ORDER.map((styleKey) => (
               <button
                 key={styleKey}
@@ -588,42 +702,68 @@ export function RouteMap({
         </div>
 
         {hoveredTrackPoint && (
-          <div className="route-map-hover-pill mono">
-            <span>{(hoveredTrackPoint.distanceM / 1000).toFixed(1)} km</span>
+          <div className="route-hover-pill tabular-nums">
+            <span>{formatEs(hoveredTrackPoint.distanceM / 1000, 1)} km</span>
             {hoveredTrackPoint.elevationM !== undefined && (
-              <span>{Math.round(hoveredTrackPoint.elevationM)} m</span>
+              <span>{formatEs(hoveredTrackPoint.elevationM)} m</span>
+            )}
+            {hoveredTrackPoint.gradePct !== undefined && (
+              <span>{formatEs(hoveredTrackPoint.gradePct, 1)} %</span>
             )}
             {hasPowerMeter && hoveredTrackPoint.powerW !== undefined && (
-              <span>{Math.round(hoveredTrackPoint.powerW)} W</span>
+              <span>{formatEs(hoveredTrackPoint.powerW)} W</span>
             )}
           </div>
         )}
       </div>
 
-      <div className="route-map-footer">
-        <div className="route-map-endpoints">
-          <span className="route-legend-item">
-            <span className="route-dot is-start" />
+      <div className="route-foot tabular-nums">
+        <div className="route-endpoints">
+          <span>
+            <i className="route-mark is-start" />
             Inicio
           </span>
-          <span className="route-legend-item">
-            <span className="route-dot is-finish" />
+          <span>
+            <i className="route-mark is-finish" />
             Meta
           </span>
+          {highlightedClimb && (
+            <span className="route-climb-tag">
+              <i className="route-mark is-climb" />
+              {highlightedClimb.label}
+            </span>
+          )}
         </div>
 
-        {activeMode === 'elevation' ? (
-          <div className="route-map-scale mono">
-            <span>{Math.round(gpsData.minEle)} m</span>
-            <span className="route-gradient-bar" />
-            <span>{Math.round(gpsData.maxEle)} m</span>
+        {activeMode === 'grade' ? (
+          <div className="route-scale">
+            <span>&lt;3 %</span>
+            <span className="route-scale-bars">
+              <i style={{ background: 'var(--g1)' }} />
+              <i style={{ background: 'var(--g2)' }} />
+              <i style={{ background: 'var(--g3)' }} />
+              <i style={{ background: 'var(--g4)' }} />
+              <i style={{ background: 'var(--g5)' }} />
+            </span>
+            <span>&gt;12 %</span>
+          </div>
+        ) : activeMode === 'power' ? (
+          <div className="route-scale">
+            <span>Z1</span>
+            <span className="route-scale-bars">
+              <i style={{ background: 'var(--z1)' }} />
+              <i style={{ background: 'var(--z2)' }} />
+              <i style={{ background: 'var(--z3)' }} />
+              <i style={{ background: 'var(--z4)' }} />
+              <i style={{ background: 'var(--z5)' }} />
+              <i style={{ background: 'var(--z6)' }} />
+            </span>
+            <span>Z6</span>
           </div>
         ) : (
-          <div className="route-map-scale mono">
-            <span>Z1</span>
-            <span className="route-power-bar" />
-            <span>Z6+</span>
-          </div>
+          <span className="route-span-ele">
+            {formatEs(gpsData.minEle)}–{formatEs(gpsData.maxEle)} m
+          </span>
         )}
       </div>
     </section>

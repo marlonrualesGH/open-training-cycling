@@ -215,8 +215,8 @@ export function HrBetaView({ rides, settings }: HrBetaViewProps) {
             xMin={0}
             xMax={Math.max(1, stableMax)}
             series={[
-              { pts: stable.map((p) => ({ x: p.dayIndex, y: p.speedKmh })), kind: 'dot', color: 'var(--border-strong, #8a939c)' },
-              { pts: stableMean.map((p) => ({ x: p.dayIndex, y: p.value })), kind: 'line', color: 'var(--accent-pine)' },
+              { pts: stable.map((p) => ({ x: p.dayIndex, y: p.speedKmh })), kind: 'dot', color: 'var(--ink-3)' },
+              { pts: stableMean.map((p) => ({ x: p.dayIndex, y: p.value })), kind: 'line', color: 'var(--accent)' },
             ]}
             yFormat={(v) => `${v.toFixed(0)}`}
             xFormat={(v) => fmtDayIndex(new Date(stable[0].dateIso), v)}
@@ -280,9 +280,9 @@ export function HrBetaView({ rides, settings }: HrBetaViewProps) {
               xMin={0}
               xMax={pmc.length - 1 + atp.projection.length}
               series={[
-                { pts: pmc.slice(-120).map((d, k) => ({ x: pmc.length - 120 + k, y: d.ctl })), kind: 'line', color: 'var(--text-primary, currentColor)' },
-                { pts: atp.projection.map((v, k) => ({ x: pmc.length - 1 + k + 1, y: v })), kind: 'line', color: 'var(--accent-cobalt)', dashed: true },
-                { pts: [{ x: pmc.length - 120, y: goalCtl }, { x: pmc.length - 1 + atp.projection.length, y: goalCtl }], kind: 'line', color: 'var(--accent-ochre)', dashed: true },
+                { pts: pmc.slice(-120).map((d, k) => ({ x: pmc.length - 120 + k, y: d.ctl })), kind: 'line', color: 'var(--ink)' },
+                { pts: atp.projection.map((v, k) => ({ x: pmc.length - 1 + k + 1, y: v })), kind: 'line', color: 'var(--accent)', dashed: true },
+                { pts: [{ x: pmc.length - 120, y: goalCtl }, { x: pmc.length - 1 + atp.projection.length, y: goalCtl }], kind: 'line', color: 'var(--ink-3)', dashed: true },
               ]}
               yFormat={(v) => v.toFixed(0)}
               xFormat={(v) => fmtDayIndex(base, v - (pmc.length - 1))}
@@ -313,7 +313,7 @@ export function HrBetaView({ rides, settings }: HrBetaViewProps) {
               label="Eficiencia aeróbica"
               xMin={0}
               xMax={Math.max(1, efMax)}
-              series={[{ pts: ef.map((p) => ({ x: p.dayIndex, y: p.ef })), kind: 'dot', color: 'var(--border-strong, #8a939c)' }]}
+              series={[{ pts: ef.map((p) => ({ x: p.dayIndex, y: p.ef })), kind: 'dot', color: 'var(--ink-3)' }]}
               yFormat={(v) => v.toFixed(2)}
               xFormat={(v) => fmtDayIndex(new Date(ef[0].dateIso), v)}
             />

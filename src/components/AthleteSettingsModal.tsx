@@ -955,9 +955,15 @@ export function AthleteSettingsModal({
           )}
 
           <div className="settings-footer">
-            <button type="button" className="btn" onClick={handleReset}>
+            <button
+              type="button"
+              className="btn settings-reset-btn"
+              onClick={handleReset}
+              aria-label="Restablecer valores por defecto"
+              title="Restablecer valores por defecto"
+            >
               <RotateCcw size={14} aria-hidden="true" />
-              <span>Restablecer</span>
+              <span className="settings-reset-label">Restablecer</span>
             </button>
             <div className="settings-footer-right">
               <button type="button" className="btn" onClick={onClose}>

@@ -2,190 +2,202 @@
   position: sticky;
   top: 0;
   z-index: 30;
-  padding: 10px var(--space-4) 4px;
-  background: linear-gradient(180deg, var(--bg-canvas) 78%, rgba(244, 245, 242, 0));
+  background: color-mix(in oklch, var(--bg) 93%, transparent);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--rule);
 }
 
 .etapa-header-inner {
-  max-width: 1480px;
-  margin: 0 auto;
-  min-height: 54px;
-  padding: 6px 14px;
-  background-color: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid #E2E5DD;
-  border-radius: 14px;
-  box-shadow: 0 4px 16px rgba(20, 25, 31, 0.05);
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-  flex-wrap: wrap;
+  height: 56px;
+  gap: 36px;
 }
 
 .etapa-brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+  color: var(--ink);
   flex-shrink: 0;
 }
 
-.etapa-brand-mark {
+.etapa-brand svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+
+.etapa-nav {
+  display: flex;
+  align-items: stretch;
+  gap: 28px;
+  height: 100%;
+}
+
+.etapa-nav-tab {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background-color: var(--ui-ink);
-  color: #ffffff;
-}
-
-.etapa-brand-name {
-  font-size: 15.5px;
-  font-weight: 800;
-  letter-spacing: -0.025em;
-  color: var(--text-primary);
-}
-
-.etapa-view-switch {
-  display: inline-flex;
-  align-items: center;
-  background-color: #F1F3EE;
-  border-radius: 999px;
-  padding: 4px;
-  gap: 4px;
-}
-
-.etapa-view-tab {
-  height: 28px;
-  padding: 0 14px;
-  border-radius: 999px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-secondary);
+  height: 100%;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-2);
   white-space: nowrap;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition: color 120ms ease;
 }
 
-.etapa-view-tab:hover {
-  color: var(--text-primary);
+.etapa-nav-tab:hover {
+  color: var(--ink);
 }
 
-.etapa-view-tab.is-active {
-  background-color: var(--bg-panel);
-  color: var(--text-primary);
-  box-shadow: 0 1px 3px rgba(20, 25, 31, 0.08);
+.etapa-nav-tab.is-active {
+  color: var(--ink);
 }
 
-.etapa-header-actions {
+.etapa-nav-tab.is-active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--ink);
+}
+
+.etapa-top-right {
+  margin-left: auto;
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 14px;
+  min-width: 0;
 }
 
-.etapa-chip-btn {
+.etapa-meta-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.etapa-meta-btn:hover {
+  color: var(--ink);
+  background: var(--bg-subtle);
+}
+
+.etapa-strava-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+  white-space: nowrap;
+  transition: color 120ms ease, background-color 120ms ease;
+}
+
+.etapa-strava-btn:hover {
+  color: var(--ink);
+  background: var(--bg-subtle);
+}
+
+.etapa-conn-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--status-ok);
+  flex-shrink: 0;
+}
+
+.etapa-theme-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  height: 32px;
-  padding: 0 11px;
-  border-radius: 8px;
-  border: 1px solid var(--border-hairline);
-  background-color: var(--bg-panel);
-  color: var(--text-primary);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  flex-shrink: 0;
+  transition: color 120ms ease, background-color 120ms ease;
 }
 
-.etapa-chip-btn:hover {
-  background-color: var(--bg-subtle);
-  border-color: var(--border-strong);
+.etapa-theme-btn:hover {
+  color: var(--ink);
+  background: var(--bg-subtle);
 }
 
-.etapa-chip-btn.is-primary {
-  background-color: var(--ui-ink);
-  border-color: var(--ui-ink);
-  color: #ffffff;
-}
-
-.etapa-chip-btn.is-primary:hover {
-  background-color: var(--ui-ink-hover);
-  border-color: var(--ui-ink-hover);
-}
-
-.etapa-chip-btn.is-strava {
-  background-color: var(--bg-panel);
-  border-color: var(--border-hairline);
-  color: var(--text-primary);
-}
-
-.etapa-chip-btn.is-strava:hover {
-  background-color: var(--bg-subtle);
-  border-color: var(--border-strong);
-}
-
-.etapa-chip-btn.is-strava svg,
-.etapa-ftp-badge svg {
-  color: var(--text-secondary);
-}
-
-.etapa-chip-btn.is-strava:hover svg,
-.etapa-ftp-badge:hover svg {
-  color: var(--text-primary);
-}
-
-.etapa-ftp-badge span {
-  color: var(--text-secondary);
-  font-weight: 600;
-}
-
-.etapa-ftp-badge strong {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-primary);
+.etapa-import-btn {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
 }
 
 @media (max-width: 960px) {
-  .etapa-header {
-    padding: 8px var(--space-3) 4px;
-  }
-
   .etapa-header-inner {
-    padding: 8px 12px;
-    gap: 10px;
+    gap: 20px;
   }
 
-  .etapa-view-switch {
-    order: 3;
-    width: 100%;
-    justify-content: center;
+  .etapa-nav {
+    gap: 18px;
   }
 
-  .etapa-view-tab {
-    flex: 1;
-    text-align: center;
+  .etapa-meta-text {
+    display: none;
+  }
+
+  .etapa-top-right {
+    gap: 8px;
   }
 }
 
 @media (max-width: 640px) {
-  .etapa-header {
-    padding: 6px var(--space-2) 2px;
+  .etapa-header-inner {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0;
+    padding-top: 8px;
+    padding-bottom: 0;
   }
 
-  .etapa-header-actions {
-    width: 100%;
-    justify-content: space-between;
+  .etapa-brand {
+    height: 36px;
   }
 
-  .etapa-chip-btn {
-    flex: 1;
-    padding: 0 8px;
+  .etapa-top-right {
+    gap: 6px;
+    height: 36px;
+  }
+
+  .etapa-import-btn {
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+
+  .etapa-nav {
+    order: 3;
+    width: calc(100% + 32px);
+    margin: 6px -16px 0;
+    padding: 0 16px;
+    height: 40px;
+    border-top: 1px solid var(--rule);
+    gap: 24px;
+  }
+
+  .etapa-nav-tab {
+    font-size: 13.5px;
   }
 }

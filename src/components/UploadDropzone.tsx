@@ -1,26 +1,22 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { AlertCircle, FileUp, Loader2, X } from 'lucide-react';
 import './UploadDropzone.css';
 
 interface UploadDropzoneProps {
-  inputRef?: React.RefObject<HTMLInputElement | null>;
+  onTriggerSelect: () => void;
   isLoading: boolean;
   errorMessages: string[];
   onDismissError: () => void;
   onFilesSelected: (files: FileList | File[]) => void;
-  compact?: boolean;
 }
 
 export function UploadDropzone({
-  inputRef,
+  onTriggerSelect,
   isLoading,
   errorMessages,
   onDismissError,
   onFilesSelected,
-  compact = false,
 }: UploadDropzoneProps) {
-  const internalRef = useRef<HTMLInputElement | null>(null);
-  const resolvedRef = inputRef ?? internalRef;
   const [isDragging, setIsDragging] = useState(false);
 
   const handleDragOver = (e: React.DragEvent<HTMLButtonElement>) => {
@@ -40,50 +36,27 @@ export function UploadDropzone({
     }
   };
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      onFilesSelected(e.target.files);
-      e.target.value = '';
-    }
-  };
-
   return (
-    <div className={`upload-dropzone-wrap ${compact ? 'is-compact' : ''}`}>
-      <input
-        ref={resolvedRef}
-        type="file"
-        accept=".fit,.gpx"
-        multiple
-        className="upload-input-hidden"
-        onChange={handleInputChange}
-      />
-
+    <div className="upload-dropzone-wrap">
       <button
         type="button"
-        className={`upload-bar ${compact ? 'is-compact' : ''} ${isDragging ? 'is-dragging' : ''} ${isLoading ? 'is-loading' : ''}`}
+        className={`upload-bar ${isDragging ? 'is-dragging' : ''} ${isLoading ? 'is-loading' : ''}`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        onClick={() => !isLoading && resolvedRef.current?.click()}
+        onClick={() => !isLoading && onTriggerSelect()}
         disabled={isLoading}
         aria-label="Subir archivos de entrenamiento .FIT o .GPX"
-        title="Subir o arrastrar archivos .FIT / .GPX"
       >
         <span className="upload-bar-icon" aria-hidden="true">
-          {isLoading ? (
-            <Loader2 size={14} className="upload-spin" />
-          ) : (
-            <FileUp size={14} />
-          )}
+          {isLoading ? <Loader2 size={14} className="upload-spin" /> : <FileUp size={14} />}
         </span>
-        {!compact && (
-          <span className="upload-bar-label">
-            {isLoading ? 'Procesando...' : 'Subir .FIT / .GPX'}
-          </span>
-        )}
+        <span className="upload-bar-label">
+          {isLoading ? 'Procesando archivo...' : 'Subir o arrastrar .FIT / .GPX'}
+        </span>
       </button>
 
-      {!compact && errorMessages.length > 0 && (
+      {errorMessages.length > 0 && (
         <div className="upload-error-alert" role="alert">
           <AlertCircle size={14} className="upload-error-icon" aria-hidden="true" />
           <div className="upload-error-list">

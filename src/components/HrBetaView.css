@@ -1,24 +1,213 @@
-/* Pestaña beta "FC". Usa solo tokens de src/styles/tokens.css. */
-.hrb { display: grid; gap: 14px; padding: 16px; max-width: 980px; margin: 0 auto; font-family: var(--font-sans); }
-.hrb-title { margin: 0; font-size: 22px; }
-.hrb-header p { margin: 4px 0; }
-.hrb-card { background: var(--bg-panel); border: 1px solid var(--border-hairline); border-radius: 12px; padding: 16px; }
-.hrb-card h3 { margin: 0 0 6px; font-size: 16px; }
-.hrb-muted { color: var(--text-secondary, inherit); opacity: .8; margin: 4px 0; }
-.hrb-small { font-size: 12px; }
-.hrb-warn { color: var(--accent-crimson); font-weight: 600; }
-.hrb-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
-.hrb-table th, .hrb-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border-hairline); }
-.hrb-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
-.hrb-kpi { border: 1px solid var(--border-hairline); border-radius: 10px; padding: 8px 10px; }
-.hrb-kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
-.hrb-kpi span { font-size: 12px; opacity: .75; }
-.hrb-good { color: var(--accent-pine); }
-.hrb-warnc { color: var(--accent-ochre); }
-.hrb-bad { color: var(--accent-crimson); }
-.hrb-inputs { display: flex; flex-wrap: wrap; gap: 14px; margin: 8px 0; }
-.hrb-inputs input { width: 90px; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--border-hairline); background: transparent; color: inherit; }
-.hrb-chart { display: block; }
-.hrb-chart text { fill: currentColor; opacity: .6; font-size: 11px; }
-.hrb-grid { stroke: var(--border-hairline); }
-@media (max-width: 480px) { .hrb { padding: 12px; } }
+/* Pestaña beta "FC". Lenguaje "Instrumento": filetes de 1px, tinta y un único acento. */
+
+.hrb {
+  display: flex;
+  flex-direction: column;
+  max-width: 980px;
+  padding: 32px 0 56px;
+  font-family: var(--font);
+}
+
+.hrb-header {
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.hrb-title {
+  margin: 0 0 6px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.hrb-header p {
+  margin: 4px 0;
+}
+
+/* Cada bloque es una sección separada por un filete, sin tarjetas */
+.hrb-card {
+  padding: 28px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.hrb-card h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.hrb-muted {
+  color: var(--ink-2);
+  margin: 4px 0;
+  font-size: 13px;
+  line-height: 1.5;
+  max-width: 78ch;
+}
+
+.hrb-small {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.hrb-warn {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hrb-table {
+  width: 100%;
+  margin-top: 12px;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.hrb-table th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink-3);
+  padding: 0 12px 8px 0;
+  border-bottom: 1px solid var(--rule-strong);
+  white-space: nowrap;
+}
+
+.hrb-table td {
+  text-align: left;
+  padding: 9px 12px 9px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  vertical-align: top;
+}
+
+.hrb-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* KPIs: columnas separadas por filetes verticales */
+.hrb-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  margin: 14px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.hrb-kpi {
+  padding: 12px 16px 12px 0;
+}
+
+.hrb-kpi + .hrb-kpi {
+  padding-left: 16px;
+  border-left: 1px solid var(--rule);
+}
+
+.hrb-kpi b {
+  display: block;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.hrb-kpi span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+/* Estados sobrios (semánticos) — el acento queda reservado para lo que requiere atención */
+.hrb-good {
+  color: var(--status-ok) !important;
+}
+
+.hrb-warnc {
+  color: var(--status-warn) !important;
+}
+
+.hrb-bad {
+  color: var(--accent) !important;
+}
+
+.hrb-inputs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 12px 0;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.hrb-inputs label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hrb-inputs input {
+  width: 110px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.hrb-inputs input:hover {
+  border-color: var(--ink-3);
+}
+
+.hrb-inputs input:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.hrb-chart {
+  display: block;
+  margin-top: 8px;
+  color: var(--ink);
+}
+
+.hrb-chart text {
+  fill: var(--ink-3);
+  font-size: 11px;
+}
+
+.hrb-grid {
+  stroke: var(--rule);
+}
+
+@media (max-width: 640px) {
+  .hrb {
+    padding: 20px 0 40px;
+  }
+
+  .hrb-title {
+    font-size: 22px;
+  }
+
+  /* KPIs en dos columnas: los filetes siguen la rejilla y no quedan sangrías sueltas */
+  .hrb-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hrb-kpi + .hrb-kpi {
+    padding-left: 12px;
+  }
+
+  .hrb-kpi:nth-child(odd) {
+    padding-left: 0;
+    border-left: none;
+  }
+
+  .hrb-kpi:nth-child(n + 3) {
+    border-top: 1px solid var(--rule);
+  }
+}

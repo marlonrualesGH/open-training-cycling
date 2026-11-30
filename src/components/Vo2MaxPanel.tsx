@@ -69,7 +69,7 @@ export function Vo2MaxPanel({
   }
 
   return (
-    <section className="panel vo2-panel" aria-labelledby="vo2-panel-title">
+    <section className="vo2-panel" aria-labelledby="vo2-panel-title">
       <header className="vo2-header">
         <div className="vo2-title">
           <HeartPulse size={16} aria-hidden="true" />

@@ -1,6 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Activity } from 'lucide-react';
-import { getGradeColor } from '../lib/rideInsights';
+import { useMemo, useRef, useState } from 'react';
+import { formatDurationClock, formatEs } from '../lib/rideInsights';
 import { Ride, TrackPoint } from '../types/ride';
 import './TelemetryChart.css';
 
@@ -16,613 +15,890 @@ interface TelemetryChartProps {
   hoveredIndex: number | null;
   onHoverIndex: (idx: number | null) => void;
   hasPowerMeter?: boolean;
+  ftpWatts?: number;
   highlightedRange?: HighlightedTelemetryRange | null;
 }
 
-type OverlayKey = 'power' | 'hr' | 'speed' | 'cadence';
+type LaneKey = 'power' | 'hr' | 'alt' | 'speed' | 'cad';
 
-interface OverlayConfig {
-  key: OverlayKey;
+interface LaneDef {
+  key: LaneKey;
   label: string;
+  shortLabel: string;
   unit: string;
-  color: string;
+  colorVar: string;
+  height: number;
   accessor: (p: TrackPoint) => number | undefined;
+  decimals: number;
 }
 
-const OVERLAYS: OverlayConfig[] = [
+const LANES: LaneDef[] = [
   {
     key: 'power',
     label: 'Potencia',
+    shortLabel: 'Potencia',
     unit: 'W',
-    color: '#1B5E9E',
+    colorVar: 'var(--c-power)',
+    height: 98,
     accessor: (p) => p.powerW,
+    decimals: 0,
   },
   {
     key: 'hr',
     label: 'Frecuencia cardíaca',
+    shortLabel: 'FC',
     unit: 'ppm',
-    color: '#C83E3B',
+    colorVar: 'var(--c-hr)',
+    height: 58,
     accessor: (p) => p.heartRateBpm,
+    decimals: 0,
+  },
+  {
+    key: 'alt',
+    label: 'Altitud',
+    shortLabel: 'Altitud',
+    unit: 'm',
+    colorVar: 'var(--c-alt)',
+    height: 58,
+    accessor: (p) => p.elevationM,
+    decimals: 0,
   },
   {
     key: 'speed',
     label: 'Velocidad',
+    shortLabel: 'Velocidad',
     unit: 'km/h',
-    color: '#0F766E',
+    colorVar: 'var(--c-speed)',
+    height: 44,
     accessor: (p) => p.speedKmh,
+    decimals: 1,
   },
   {
-    key: 'cadence',
+    key: 'cad',
     label: 'Cadencia',
+    shortLabel: 'Cadencia',
     unit: 'rpm',
-    color: '#2D7D5F',
+    colorVar: 'var(--c-cad)',
+    height: 40,
     accessor: (p) => p.cadenceRpm,
+    decimals: 0,
   },
 ];
 
-const CHART_W = 720;
-const CHART_H = 290;
-const PAD_L = 50;
-const PAD_R = 64;
-const PAD_T = 20;
-const PAD_B = 30;
-const PLOT_W = CHART_W - PAD_L - PAD_R;
-const PLOT_H = CHART_H - PAD_T - PAD_B;
+const SVG_W = 740;
+const PAD_L = 2;
+const PAD_R = 2;
+const PLOT_W = SVG_W - PAD_L - PAD_R;
+const LANE_HEADER_H = 18;
+const LANE_GAP = 10;
+const AXIS_H = 22;
+
+function smoothDisplayValues(values: Array<number | undefined>, radius: number): Array<number | undefined> {
+  if (radius <= 0) return values;
+  return values.map((v, i) => {
+    if (v === undefined || !Number.isFinite(v)) return undefined;
+    let sum = 0;
+    let count = 0;
+    for (let j = Math.max(0, i - radius); j <= Math.min(values.length - 1, i + radius); j++) {
+      const n = values[j];
+      if (n !== undefined && Number.isFinite(n)) {
+        sum += n;
+        count++;
+      }
+    }
+    return count > 0 ? sum / count : v;
+  });
+}
 
 export function TelemetryChart({
   ride,
   hoveredIndex,
   onHoverIndex,
   hasPowerMeter = true,
+  ftpWatts = 250,
   highlightedRange = null,
 }: TelemetryChartProps) {
-  const visibleOverlays = useMemo(
-    () => (hasPowerMeter ? OVERLAYS : OVERLAYS.filter((o) => o.key !== 'power')),
-    [hasPowerMeter],
-  );
-
-  const availability = useMemo(() => {
-    return {
-      power: hasPowerMeter && ride.points.some((p) => p.powerW !== undefined),
-      hr: ride.points.some((p) => p.heartRateBpm !== undefined),
-      speed: ride.points.some((p) => p.speedKmh !== undefined),
-      cadence: ride.points.some((p) => p.cadenceRpm !== undefined),
-      elevation: ride.points.some((p) => p.elevationM !== undefined),
-    };
-  }, [ride.points, hasPowerMeter]);
-
-  const [enabled, setEnabled] = useState<Record<OverlayKey, boolean>>({
+  const [enabled, setEnabled] = useState<Record<LaneKey, boolean>>({
     power: true,
     hr: true,
-    speed: false,
-    cadence: false,
+    alt: true,
+    speed: true,
+    cad: true,
   });
 
-  const toggleOverlay = (key: OverlayKey) => {
-    setEnabled((prev) => ({ ...prev, [key]: !prev[key] }));
+  const [zoomRange, setZoomRange] = useState<[number, number] | null>(null);
+  const [selectionRange, setSelectionRange] = useState<[number, number] | null>(null);
+  const [dragState, setDragState] = useState<{
+    startIdx: number;
+    currIdx: number;
+    startClientX: number;
+    isDragging: boolean;
+  } | null>(null);
+
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  // Reset zoom/selection cleanly when ride changes
+  const lastRideIdRef = useRef(ride.id);
+  if (lastRideIdRef.current !== ride.id) {
+    lastRideIdRef.current = ride.id;
+    if (zoomRange !== null) setZoomRange(null);
+    if (selectionRange !== null) setSelectionRange(null);
+  }
+
+  const availability = useMemo(
+    () => ({
+      power: hasPowerMeter && ride.points.some((p) => p.powerW !== undefined),
+      hr: ride.points.some((p) => p.heartRateBpm !== undefined),
+      alt: ride.points.some((p) => p.elevationM !== undefined),
+      speed: ride.points.some((p) => p.speedKmh !== undefined),
+      cad: ride.points.some((p) => p.cadenceRpm !== undefined),
+    }),
+    [ride.points, hasPowerMeter],
+  );
+
+  const visibleLanes = useMemo(
+    () => LANES.filter((l) => (l.key !== 'power' || hasPowerMeter) && availability[l.key]),
+    [hasPowerMeter, availability],
+  );
+
+  const activeLanes = useMemo(() => {
+    const picked = visibleLanes.filter((l) => enabled[l.key]);
+    return picked.length > 0 ? picked : visibleLanes.slice(0, 1);
+  }, [visibleLanes, enabled]);
+
+  const toggleLane = (key: LaneKey) => {
+    setEnabled((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      const stillAny = visibleLanes.some((l) => next[l.key]);
+      return stillAny ? next : prev;
+    });
   };
 
-  const chartData = useMemo(() => {
+  const viewBounds = useMemo<[number, number]>(() => {
+    const maxIdx = Math.max(0, ride.points.length - 1);
+    if (!zoomRange) return [0, maxIdx];
+    const lo = Math.max(0, Math.min(maxIdx - 1, zoomRange[0]));
+    const hi = Math.max(lo + 1, Math.min(maxIdx, zoomRange[1]));
+    return [lo, hi];
+  }, [ride.points.length, zoomRange]);
+
+  const geometry = useMemo(() => {
     const pts = ride.points;
-    if (pts.length < 2) return null;
+    if (pts.length < 2 || activeLanes.length === 0) return null;
 
-    const totalDistM = pts[pts.length - 1].distanceM;
-    const useTimeX = totalDistM <= 50;
-    const maxX = useTimeX ? Math.max(1, pts[pts.length - 1].timeSec) : Math.max(1, totalDistM);
+    const [vStart, vEnd] = viewBounds;
+    const startPt = pts[vStart];
+    const endPt = pts[vEnd];
+    const totalDistSpan = endPt.distanceM - startPt.distanceM;
+    const useTimeX = pts[pts.length - 1].distanceM <= 50 || totalDistSpan <= 20;
 
-    const xOf = (p: TrackPoint) => {
+    const minX = useTimeX ? startPt.timeSec : startPt.distanceM;
+    const maxX = useTimeX ? endPt.timeSec : endPt.distanceM;
+    const xSpan = Math.max(1, maxX - minX);
+
+    const xOfPoint = (p: TrackPoint) => {
       const val = useTimeX ? p.timeSec : p.distanceM;
-      return PAD_L + (val / maxX) * PLOT_W;
+      return PAD_L + ((val - minX) / xSpan) * PLOT_W;
     };
 
-    // Elevation bounds
-    let minEle = Infinity;
-    let maxEle = -Infinity;
-    for (const p of pts) {
-      if (p.elevationM !== undefined) {
-        if (p.elevationM < minEle) minEle = p.elevationM;
-        if (p.elevationM > maxEle) maxEle = p.elevationM;
-      }
-    }
-    const hasEle = Number.isFinite(minEle) && Number.isFinite(maxEle);
-    const elePad = hasEle ? Math.max(20, (maxEle - minEle) * 0.12) : 0;
-    const eleMin = hasEle ? Math.floor((minEle - elePad) / 10) * 10 : 0;
-    const eleMax = hasEle ? Math.ceil((maxEle + elePad) / 10) * 10 : 100;
-    const eleSpan = Math.max(10, eleMax - eleMin);
-
-    const yEleOf = (ele: number) => PAD_T + PLOT_H - ((ele - eleMin) / eleSpan) * PLOT_H;
-
-    // Sample points cleanly for crisp SVG paths while preserving index mapping
-    const step = pts.length > 480 ? Math.ceil(pts.length / 420) : 1;
+    const count = vEnd - vStart + 1;
+    const step = count > 480 ? Math.ceil(count / 420) : 1;
     const sampledIndices: number[] = [];
-    for (let i = 0; i < pts.length; i += step) sampledIndices.push(i);
-    if (sampledIndices[sampledIndices.length - 1] !== pts.length - 1) {
-      sampledIndices.push(pts.length - 1);
+    for (let i = vStart; i <= vEnd; i += step) sampledIndices.push(i);
+    if (sampledIndices[sampledIndices.length - 1] !== vEnd) {
+      sampledIndices.push(vEnd);
     }
 
-    // Elevation path + silhouette area
-    let eleLine = '';
-    let eleArea = '';
-    if (hasEle) {
-      const coords: Array<{ x: number; y: number }> = [];
-      for (const idx of sampledIndices) {
-        const p = pts[idx];
-        if (p.elevationM !== undefined) {
-          coords.push({ x: xOf(p), y: yEleOf(p.elevationM) });
+    let cursorY = 0;
+    const lanes = activeLanes.map((lane) => {
+      const laneTop = cursorY;
+      const plotTop = laneTop + LANE_HEADER_H;
+      const plotBottom = plotTop + lane.height;
+      cursorY = plotBottom + LANE_GAP;
+
+      const rawVals = sampledIndices.map((idx) => lane.accessor(pts[idx]));
+      const dispVals =
+        lane.key === 'speed'
+          ? rawVals.map((v) => (v !== undefined && v > 115 ? undefined : v))
+          : (lane.key === 'power' || lane.key === 'cad') && sampledIndices.length > 90
+            ? smoothDisplayValues(rawVals, 1)
+            : rawVals;
+
+      let minV = Infinity;
+      let maxV = -Infinity;
+      for (const v of dispVals) {
+        if (v !== undefined && Number.isFinite(v)) {
+          if (v < minV) minV = v;
+          if (v > maxV) maxV = v;
         }
       }
-      if (coords.length >= 2) {
-        eleLine = coords
-          .map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`)
-          .join(' ');
-        const bottomY = (PAD_T + PLOT_H).toFixed(1);
-        eleArea = `${eleLine} L${coords[coords.length - 1].x.toFixed(1)},${bottomY} L${coords[0].x.toFixed(1)},${bottomY} Z`;
+      if (!Number.isFinite(minV)) {
+        minV = 0;
+        maxV = 100;
       }
-    }
 
-    // Overlay series
-    const series = visibleOverlays
-      .filter((o) => availability[o.key] && enabled[o.key])
-      .map((cfg) => {
-        let minV = Infinity;
-        let maxV = -Infinity;
-        for (const p of pts) {
-          const v = cfg.accessor(p);
-          if (v !== undefined && Number.isFinite(v)) {
-            if (v < minV) minV = v;
-            if (v > maxV) maxV = v;
-          }
+      let floorMin: number;
+      let ceilMax: number;
+      if (lane.key === 'alt') {
+        const span = Math.max(30, maxV - minV);
+        floorMin = Math.floor(minV - span * 0.14);
+        ceilMax = Math.ceil(maxV + span * 0.1);
+      } else if (lane.key === 'hr') {
+        floorMin = Math.max(40, Math.floor(minV - 10));
+        ceilMax = Math.max(floorMin + 20, Math.ceil(maxV + 8));
+      } else if (lane.key === 'power') {
+        floorMin = 0;
+        ceilMax = Math.max(120, Math.ceil(Math.max(maxV, ftpWatts * 1.08) * 1.06));
+      } else {
+        floorMin = 0;
+        ceilMax = Math.max(10, Math.ceil(maxV * 1.08));
+      }
+
+      const vSpan = Math.max(1, ceilMax - floorMin);
+      const yOfVal = (v: number) =>
+        plotBottom - ((Math.max(floorMin, Math.min(ceilMax, v)) - floorMin) / vSpan) * lane.height;
+
+      const lineSegs: string[] = [];
+      let areaPath = '';
+      let areaCoords: Array<{ x: number; y: number }> = [];
+      let penDown = false;
+
+      for (let k = 0; k < sampledIndices.length; k++) {
+        const p = pts[sampledIndices[k]];
+        const v = dispVals[k];
+        if (v !== undefined && Number.isFinite(v)) {
+          const x = xOfPoint(p);
+          const y = yOfVal(v);
+          lineSegs.push(`${penDown ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`);
+          areaCoords.push({ x, y });
+          penDown = true;
+        } else {
+          penDown = false;
         }
-        if (!Number.isFinite(minV)) {
-          minV = 0;
-          maxV = 100;
-        }
-        const floorMin =
-          cfg.key === 'power' || cfg.key === 'cadence' || cfg.key === 'speed'
-            ? 0
-            : Math.max(40, Math.floor(minV - 10));
-        const ceilMax = Math.max(floorMin + 10, Math.ceil(maxV * 1.08));
-        const span = ceilMax - floorMin;
-        const yOf = (v: number) => PAD_T + PLOT_H - ((v - floorMin) / span) * PLOT_H;
+      }
 
-        const segments: string[] = [];
-        let penDown = false;
-        for (const idx of sampledIndices) {
-          const p = pts[idx];
-          const v = cfg.accessor(p);
-          if (v !== undefined && Number.isFinite(v)) {
-            segments.push(`${penDown ? 'L' : 'M'}${xOf(p).toFixed(1)},${yOf(v).toFixed(1)}`);
-            penDown = true;
-          } else {
-            penDown = false;
-          }
-        }
+      if (lane.key === 'alt' && areaCoords.length >= 2) {
+        const firstX = areaCoords[0].x.toFixed(1);
+        const lastX = areaCoords[areaCoords.length - 1].x.toFixed(1);
+        areaPath = `${lineSegs.join(' ')} L${lastX},${plotBottom.toFixed(1)} L${firstX},${plotBottom.toFixed(1)} Z`;
+      }
 
-        return {
-          cfg,
-          path: segments.join(' '),
-          min: floorMin,
-          max: ceilMax,
-          yOf,
-        };
-      });
+      const showFtpRef =
+        lane.key === 'power' &&
+        hasPowerMeter &&
+        ftpWatts >= floorMin &&
+        ftpWatts <= ceilMax;
+      const ftpY = showFtpRef ? yOfVal(ftpWatts) : null;
 
-    const xTicks = [0, 0.25, 0.5, 0.75, 1].map((t) => ({
-      x: PAD_L + t * PLOT_W,
-      label: useTimeX
-        ? `${Math.round((t * maxX) / 60)} min`
-        : `${((t * maxX) / 1000).toFixed(1)} km`,
-    }));
+      return {
+        def: lane,
+        laneTop,
+        plotTop,
+        plotBottom,
+        floorMin,
+        ceilMax,
+        yOfVal,
+        linePath: lineSegs.join(' '),
+        areaPath,
+        ftpY,
+      };
+    });
 
-    const eleTicks = hasEle
-      ? [0, 0.5, 1].map((t) => {
-          const val = eleMin + t * eleSpan;
-          return { y: yEleOf(val), label: `${Math.round(val)} m` };
-        })
-      : [];
+    const totalPlotBottom = lanes[lanes.length - 1].plotBottom;
+    const totalHeight = totalPlotBottom + AXIS_H;
+
+    const xTicks = [0, 0.2, 0.4, 0.6, 0.8, 1].map((t) => {
+      const val = minX + t * xSpan;
+      const x = PAD_L + t * PLOT_W;
+      const label = useTimeX
+        ? `${Math.round(val / 60)} min`
+        : t === 1
+          ? `${formatEs(val / 1000, 1)} km`
+          : formatEs(val / 1000, xSpan < 15000 ? 1 : 0);
+      return { x, label };
+    });
 
     return {
+      vStart,
+      vEnd,
       useTimeX,
+      minX,
       maxX,
-      xOf,
-      hasEle,
-      eleLine,
-      eleArea,
-      yEleOf,
-      eleTicks,
+      xSpan,
+      xOfPoint,
+      lanes,
+      totalPlotBottom,
+      totalHeight,
       xTicks,
-      series,
     };
-  }, [ride.points, availability, enabled, visibleOverlays]);
+  }, [ride.points, activeLanes, viewBounds, ftpWatts, hasPowerMeter]);
 
-  const handlePointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
-    if (!chartData || ride.points.length === 0) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const svgX = ((e.clientX - rect.left) / rect.width) * CHART_W;
+  const indexFromClientX = (clientX: number): number | null => {
+    if (!geometry || !svgRef.current) return null;
+    const rect = svgRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return null;
+    const svgX = ((clientX - rect.left) / rect.width) * SVG_W;
     const ratio = Math.max(0, Math.min(1, (svgX - PAD_L) / PLOT_W));
-    const targetX = ratio * chartData.maxX;
+    const targetVal = geometry.minX + ratio * geometry.xSpan;
 
-    // Binary search on monotonic distanceM / timeSec
     const pts = ride.points;
-    let lo = 0;
-    let hi = pts.length - 1;
+    let lo = geometry.vStart;
+    let hi = geometry.vEnd;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      const v = chartData.useTimeX ? pts[mid].timeSec : pts[mid].distanceM;
-      if (v < targetX) lo = mid + 1;
+      const v = geometry.useTimeX ? pts[mid].timeSec : pts[mid].distanceM;
+      if (v < targetVal) lo = mid + 1;
       else hi = mid;
     }
-    if (lo > 0) {
-      const prevV = chartData.useTimeX ? pts[lo - 1].timeSec : pts[lo - 1].distanceM;
-      const currV = chartData.useTimeX ? pts[lo].timeSec : pts[lo].distanceM;
-      if (Math.abs(targetX - prevV) < Math.abs(currV - targetX)) {
+    if (lo > geometry.vStart) {
+      const prevV = geometry.useTimeX ? pts[lo - 1].timeSec : pts[lo - 1].distanceM;
+      const currV = geometry.useTimeX ? pts[lo].timeSec : pts[lo].distanceM;
+      if (Math.abs(targetVal - prevV) < Math.abs(currV - targetVal)) {
         lo = lo - 1;
       }
     }
-    onHoverIndex(lo);
+    return lo;
   };
 
-  const hoveredPoint = hoveredIndex !== null ? ride.points[hoveredIndex] : null;
-  const primarySeries = chartData?.series[0] ?? null;
+  const handlePointerDown = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return;
+    const idx = indexFromClientX(e.clientX);
+    if (idx === null) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragState({
+      startIdx: idx,
+      currIdx: idx,
+      startClientX: e.clientX,
+      isDragging: false,
+    });
+    onHoverIndex(idx);
+  };
 
-  const hoveredSvgX = hoveredPoint && chartData ? chartData.xOf(hoveredPoint) : null;
-  const tooltipLeftPct = hoveredSvgX !== null ? (hoveredSvgX / CHART_W) * 100 : 0;
-  const flipTooltipLeft = tooltipLeftPct > 65;
+  const handlePointerMove = (e: React.PointerEvent<SVGSVGElement>) => {
+    const idx = indexFromClientX(e.clientX);
+    if (idx === null) return;
+    onHoverIndex(idx);
+    if (dragState) {
+      const movedPx = Math.abs(e.clientX - dragState.startClientX);
+      setDragState({
+        ...dragState,
+        currIdx: idx,
+        isDragging: dragState.isDragging || movedPx > 6,
+      });
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<SVGSVGElement>) => {
+    if (!dragState) return;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (dragState.isDragging) {
+      const lo = Math.min(dragState.startIdx, dragState.currIdx);
+      const hi = Math.max(dragState.startIdx, dragState.currIdx);
+      if (hi - lo >= 3) {
+        setSelectionRange([lo, hi]);
+      }
+    } else if (selectionRange) {
+      setSelectionRange(null);
+    }
+    setDragState(null);
+  };
+
+  // Range summary when brushing
+  const activeBrush = useMemo<[number, number] | null>(() => {
+    if (dragState?.isDragging) {
+      const lo = Math.min(dragState.startIdx, dragState.currIdx);
+      const hi = Math.max(dragState.startIdx, dragState.currIdx);
+      return hi > lo ? [lo, hi] : null;
+    }
+    return selectionRange;
+  }, [dragState, selectionRange]);
+
+  const brushStats = useMemo(() => {
+    if (!activeBrush) return null;
+    const [a, b] = activeBrush;
+    const slice = ride.points.slice(a, b + 1);
+    if (slice.length < 2) return null;
+
+    const distKm = Math.max(0, (slice[slice.length - 1].distanceM - slice[0].distanceM) / 1000);
+    const durSec = Math.max(1, slice[slice.length - 1].timeSec - slice[0].timeSec);
+    let pSum = 0;
+    let pT = 0;
+    let hrSum = 0;
+    let hrT = 0;
+    let cadSum = 0;
+    let cadT = 0;
+    let gain = 0;
+
+    for (let i = 1; i < slice.length; i++) {
+      const dt = Math.max(0, Math.min(30, slice[i].timeSec - slice[i - 1].timeSec));
+      if (slice[i].elevationM !== undefined && slice[i - 1].elevationM !== undefined) {
+        const de = slice[i].elevationM! - slice[i - 1].elevationM!;
+        if (de > 0) gain += de;
+      }
+      if (dt > 0) {
+        if (slice[i].powerW !== undefined) {
+          pSum += slice[i].powerW! * dt;
+          pT += dt;
+        }
+        if (slice[i].heartRateBpm !== undefined) {
+          hrSum += slice[i].heartRateBpm! * dt;
+          hrT += dt;
+        }
+        if (slice[i].cadenceRpm !== undefined) {
+          cadSum += slice[i].cadenceRpm! * dt;
+          cadT += dt;
+        }
+      }
+    }
+
+    return {
+      a,
+      b,
+      startKm: slice[0].distanceM / 1000,
+      endKm: slice[slice.length - 1].distanceM / 1000,
+      distKm,
+      durSec,
+      gain: Math.round(gain),
+      avgSpeed: distKm / (durSec / 3600),
+      avgPower: pT > 0 ? Math.round(pSum / pT) : undefined,
+      avgHr: hrT > 0 ? Math.round(hrSum / hrT) : undefined,
+      avgCad: cadT > 0 ? Math.round(cadSum / cadT) : undefined,
+    };
+  }, [activeBrush, ride.points]);
+
+  const hoveredPoint =
+    hoveredIndex !== null &&
+    hoveredIndex >= viewBounds[0] &&
+    hoveredIndex <= viewBounds[1]
+      ? ride.points[hoveredIndex]
+      : null;
+
+  const hoveredSvgX = hoveredPoint && geometry ? geometry.xOfPoint(hoveredPoint) : null;
 
   const highlightBand = useMemo(() => {
-    if (!chartData || !highlightedRange) return null;
+    if (!geometry || !highlightedRange) return null;
     const { startIndex, endIndex, label, category } = highlightedRange;
-    const startPt = ride.points[startIndex];
-    const endPt = ride.points[endIndex];
-    if (!startPt || !endPt || endIndex <= startIndex) return null;
-    const x1 = chartData.xOf(startPt);
-    const x2 = chartData.xOf(endPt);
-    const width = Math.max(4, x2 - x1);
-    const badgeText = category ? `${category} · ${label}` : label;
-    return { x1, x2, width, badgeText };
-  }, [chartData, highlightedRange, ride.points]);
+    const clampedStart = Math.max(geometry.vStart, startIndex);
+    const clampedEnd = Math.min(geometry.vEnd, endIndex);
+    if (clampedEnd <= clampedStart) return null;
+    const x1 = geometry.xOfPoint(ride.points[clampedStart]);
+    const x2 = geometry.xOfPoint(ride.points[clampedEnd]);
+    return {
+      x1,
+      x2,
+      width: Math.max(3, x2 - x1),
+      text: category ? `${label} (${category})` : label,
+    };
+  }, [geometry, highlightedRange, ride.points]);
+
+  const brushRect = useMemo(() => {
+    if (!geometry || !activeBrush) return null;
+    const x1 = geometry.xOfPoint(ride.points[Math.max(geometry.vStart, activeBrush[0])]);
+    const x2 = geometry.xOfPoint(ride.points[Math.min(geometry.vEnd, activeBrush[1])]);
+    return { x: Math.min(x1, x2), width: Math.max(2, Math.abs(x2 - x1)) };
+  }, [geometry, activeBrush, ride.points]);
+
+  const { summary } = ride;
 
   return (
-    <section className="telemetry-chart panel" aria-label="Perfil de altitud y telemetría">
-      <div className="telemetry-chart-header">
-        <div className="telemetry-chart-title-group">
-          <Activity size={15} className="telemetry-chart-icon" aria-hidden="true" />
-          <h2 className="telemetry-chart-title">Perfil y telemetría</h2>
+    <section className="tl-section" aria-label="Telemetría de la salida">
+      <div className="sec-head">
+        <div className="tl-title-wrap">
+          <h2>Telemetría</h2>
+          {zoomRange && (
+            <button
+              type="button"
+              className="tl-zoom-reset"
+              onClick={() => {
+                setZoomRange(null);
+                setSelectionRange(null);
+              }}
+            >
+              Ver etapa completa
+            </button>
+          )}
         </div>
 
-        <div className="telemetry-toggles" role="group" aria-label="Capas de telemetría">
-          {visibleOverlays.map((cfg) => {
-            const available = availability[cfg.key];
-            const isOn = available && enabled[cfg.key];
+        <div className="tl-channels" role="group" aria-label="Canales visibles">
+          {visibleLanes.map((lane) => {
+            const isOn = enabled[lane.key];
             return (
               <button
-                key={cfg.key}
+                key={lane.key}
                 type="button"
-                disabled={!available}
-                onClick={() => toggleOverlay(cfg.key)}
-                className={`telemetry-toggle-pill ${isOn ? 'is-active' : ''}`}
+                className={`tl-ch-btn ${isOn ? 'is-on' : ''}`}
                 aria-pressed={isOn}
+                onClick={() => toggleLane(lane.key)}
               >
-                <span
-                  className="telemetry-toggle-dot"
-                  style={{ backgroundColor: available ? cfg.color : 'var(--text-muted)' }}
-                />
-                <span>{cfg.label}</span>
+                <i style={{ background: lane.colorVar }} aria-hidden="true" />
+                <span>{lane.shortLabel}</span>
               </button>
             );
           })}
         </div>
       </div>
 
-      {/* Live readout bar (fixed height so hovering never shifts layout) */}
-      <div className="telemetry-readout-bar tabular-nums" aria-live="polite">
-        {hoveredPoint ? (
+      {/* Live readout bar (hover > brushed interval > ride averages) */}
+      <div className="tl-readout tabular-nums" aria-live="polite">
+        {brushStats && !dragState?.isDragging ? (
           <>
-            <span className="telemetry-readout-chip">
-              <em>Dist.</em>
-              <strong>{(hoveredPoint.distanceM / 1000).toFixed(2)} km</strong>
-            </span>
-            {hoveredPoint.elevationM !== undefined && (
-              <span className="telemetry-readout-chip">
-                <em>Elev.</em>
-                <strong>{Math.round(hoveredPoint.elevationM)} m</strong>
-              </span>
+            <div>
+              <span>Tramo ({formatEs(brushStats.startKm, 1)}–{formatEs(brushStats.endKm, 1)})</span>
+              <b>{formatEs(brushStats.distKm, 1)} km</b>
+            </div>
+            <div>
+              <span>Tiempo</span>
+              <b>{formatDurationClock(brushStats.durSec)}</b>
+            </div>
+            <div>
+              <span>Desn.+</span>
+              <b>+{formatEs(brushStats.gain)} m</b>
+            </div>
+            {hasPowerMeter && brushStats.avgPower !== undefined && (
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-power)' }} />
+                  Potencia
+                </span>
+                <b>{formatEs(brushStats.avgPower)} W</b>
+              </div>
             )}
-            {hoveredPoint.gradePct !== undefined && (
-              <span className="telemetry-readout-chip">
-                <em>Pend.</em>
-                <strong style={{ color: getGradeColor(hoveredPoint.gradePct) }}>
-                  {hoveredPoint.gradePct.toFixed(1)}%
-                </strong>
+            {brushStats.avgHr !== undefined && (
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-hr)' }} />
+                  FC
+                </span>
+                <b>{formatEs(brushStats.avgHr)} ppm</b>
+              </div>
+            )}
+            <div>
+              <span>
+                <i style={{ background: 'var(--c-speed)' }} />
+                Velocidad
               </span>
+              <b>{formatEs(brushStats.avgSpeed, 1)} km/h</b>
+            </div>
+            <div className="tl-brush-actions">
+              <button
+                type="button"
+                className="btn tl-brush-btn"
+                onClick={() => {
+                  setZoomRange([brushStats.a, brushStats.b]);
+                  setSelectionRange(null);
+                }}
+              >
+                Ampliar
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost tl-brush-btn"
+                onClick={() => setSelectionRange(null)}
+              >
+                Limpiar
+              </button>
+            </div>
+          </>
+        ) : hoveredPoint ? (
+          <>
+            <div>
+              <span>Km</span>
+              <b>{formatEs(hoveredPoint.distanceM / 1000, 1)}</b>
+            </div>
+            <div>
+              <span>Tiempo</span>
+              <b>{formatDurationClock(hoveredPoint.timeSec)}</b>
+            </div>
+            {hoveredPoint.elevationM !== undefined && (
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-alt)' }} />
+                  Altitud
+                </span>
+                <b>
+                  {formatEs(hoveredPoint.elevationM)} m
+                  {hoveredPoint.gradePct !== undefined ? ` (${formatEs(hoveredPoint.gradePct, 1)} %)` : ''}
+                </b>
+              </div>
             )}
             {hasPowerMeter && hoveredPoint.powerW !== undefined && (
-              <span className="telemetry-readout-chip is-power">
-                <em>Pot.</em>
-                <strong>{Math.round(hoveredPoint.powerW)} W</strong>
-              </span>
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-power)' }} />
+                  Potencia
+                </span>
+                <b>{formatEs(hoveredPoint.powerW)} W</b>
+              </div>
             )}
             {hoveredPoint.heartRateBpm !== undefined && (
-              <span className="telemetry-readout-chip is-hr">
-                <em>FC</em>
-                <strong>{Math.round(hoveredPoint.heartRateBpm)} ppm</strong>
-              </span>
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-hr)' }} />
+                  FC
+                </span>
+                <b>{formatEs(hoveredPoint.heartRateBpm)} ppm</b>
+              </div>
             )}
             {hoveredPoint.speedKmh !== undefined && (
-              <span className="telemetry-readout-chip is-speed">
-                <em>Vel.</em>
-                <strong>{hoveredPoint.speedKmh.toFixed(1)} km/h</strong>
-              </span>
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-speed)' }} />
+                  Velocidad
+                </span>
+                <b>{formatEs(hoveredPoint.speedKmh, 1)} km/h</b>
+              </div>
             )}
             {hoveredPoint.cadenceRpm !== undefined && (
-              <span className="telemetry-readout-chip is-cadence">
-                <em>Cad.</em>
-                <strong>{Math.round(hoveredPoint.cadenceRpm)} rpm</strong>
-              </span>
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-cad)' }} />
+                  Cadencia
+                </span>
+                <b>{formatEs(hoveredPoint.cadenceRpm)} rpm</b>
+              </div>
             )}
           </>
         ) : (
-          <span className="telemetry-readout-hint">
-            Desliza el cursor sobre el perfil para inspeccionar cada punto de la etapa.
-          </span>
+          <>
+            <div>
+              <span>Distancia</span>
+              <b>{formatEs(summary.distanceKm, 1)} km</b>
+            </div>
+            <div>
+              <span>Tiempo</span>
+              <b>{formatDurationClock(summary.movingTimeSec)}</b>
+            </div>
+            {hasPowerMeter && summary.avgPowerW !== undefined && (
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-power)' }} />
+                  Pot. media
+                </span>
+                <b>{formatEs(summary.avgPowerW)} W</b>
+              </div>
+            )}
+            {summary.avgHrBpm !== undefined && (
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-hr)' }} />
+                  FC media
+                </span>
+                <b>{formatEs(summary.avgHrBpm)} ppm</b>
+              </div>
+            )}
+            <div>
+              <span>
+                <i style={{ background: 'var(--c-speed)' }} />
+                Vel. media
+              </span>
+              <b>{formatEs(summary.avgSpeedKmh, 1)} km/h</b>
+            </div>
+            {summary.avgCadenceRpm !== undefined && (
+              <div>
+                <span>
+                  <i style={{ background: 'var(--c-cad)' }} />
+                  Cad. media
+                </span>
+                <b>{formatEs(summary.avgCadenceRpm)} rpm</b>
+              </div>
+            )}
+          </>
         )}
       </div>
 
-      {!chartData ? (
-        <div className="telemetry-chart-empty">
+      {!geometry ? (
+        <div className="tl-empty">
           No hay suficientes puntos de telemetría para graficar esta salida.
         </div>
       ) : (
-        <div className="telemetry-svg-wrap">
+        <div className="tl-svg-wrap">
           <svg
-            viewBox={`0 0 ${CHART_W} ${CHART_H}`}
-            className="telemetry-svg"
-            onMouseMove={handlePointerMove}
-            onMouseLeave={() => onHoverIndex(null)}
+            ref={svgRef}
+            viewBox={`0 0 ${SVG_W} ${geometry.totalHeight}`}
+            className="tl-svg"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={() => {
+              if (!dragState) onHoverIndex(null);
+            }}
+            onDoubleClick={() => {
+              setZoomRange(null);
+              setSelectionRange(null);
+            }}
             role="img"
-            aria-label={`Gráfico de telemetría de ${ride.name}`}
+            aria-label={`Telemetría de ${ride.name}`}
           >
-            <defs>
-              <linearGradient id="etapa-ele-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#C97A16" stopOpacity="0.26" />
-                <stop offset="100%" stopColor="#C97A16" stopOpacity="0.03" />
-              </linearGradient>
-            </defs>
-
-            {/* Horizontal gridlines & left elevation axis */}
-            {chartData.eleTicks.map((tick, i) => (
-              <g key={i}>
-                <line
-                  x1={PAD_L}
-                  y1={tick.y}
-                  x2={PAD_L + PLOT_W}
-                  y2={tick.y}
-                  stroke="#E8ECE4"
-                  strokeWidth="1"
-                  strokeDasharray={i === 1 ? '3 3' : undefined}
-                />
-                <text
-                  x={PAD_L - 7}
-                  y={tick.y + 3}
-                  textAnchor="end"
-                  className="telemetry-axis-text"
-                >
-                  {tick.label}
-                </text>
-              </g>
-            ))}
-
-            {/* Right axis for primary enabled overlay */}
-            {primarySeries &&
-              [0, 0.5, 1].map((t, i) => {
-                const val = primarySeries.min + t * (primarySeries.max - primarySeries.min);
-                const y = PAD_T + PLOT_H - t * PLOT_H;
-                return (
-                  <text
-                    key={i}
-                    x={PAD_L + PLOT_W + 7}
-                    y={y + 3}
-                    textAnchor="start"
-                    className="telemetry-axis-text"
-                    fill={primarySeries.cfg.color}
-                  >
-                    {Math.round(val)} {primarySeries.cfg.unit}
-                  </text>
-                );
-              })}
-
-            {/* Highlighted climb band synchronized from ClimbHighlights */}
+            {/* Synchronized climb highlight band */}
             {highlightBand && (
               <g>
                 <rect
                   x={highlightBand.x1}
-                  y={PAD_T}
+                  y={LANE_HEADER_H}
                   width={highlightBand.width}
-                  height={PLOT_H}
-                  fill="#C97A16"
-                  fillOpacity="0.11"
+                  height={geometry.totalPlotBottom - LANE_HEADER_H}
+                  fill="var(--accent)"
+                  fillOpacity="0.09"
                 />
                 <line
                   x1={highlightBand.x1}
-                  y1={PAD_T}
+                  y1={LANE_HEADER_H}
                   x2={highlightBand.x1}
-                  y2={PAD_T + PLOT_H}
-                  stroke="#C97A16"
-                  strokeWidth="1.2"
-                  strokeDasharray="3 2"
-                  opacity="0.7"
+                  y2={geometry.totalPlotBottom}
+                  stroke="var(--accent)"
+                  strokeWidth="1"
+                  strokeDasharray="3 3"
+                  opacity="0.65"
                 />
                 <line
                   x1={highlightBand.x2}
-                  y1={PAD_T}
+                  y1={LANE_HEADER_H}
                   x2={highlightBand.x2}
-                  y2={PAD_T + PLOT_H}
-                  stroke="#C97A16"
-                  strokeWidth="1.2"
-                  strokeDasharray="3 2"
-                  opacity="0.7"
+                  y2={geometry.totalPlotBottom}
+                  stroke="var(--accent)"
+                  strokeWidth="1"
+                  strokeDasharray="3 3"
+                  opacity="0.65"
                 />
                 <text
-                  x={Math.min(PAD_L + PLOT_W - 6, Math.max(PAD_L + 6, highlightBand.x1 + highlightBand.width / 2))}
-                  y={PAD_T - 6}
+                  x={Math.min(
+                    SVG_W - 6,
+                    Math.max(6, highlightBand.x1 + highlightBand.width / 2),
+                  )}
+                  y={12}
                   textAnchor="middle"
-                  className="telemetry-highlight-label"
+                  className="tl-climb-badge"
                 >
-                  {highlightBand.badgeText}
+                  {highlightBand.text}
                 </text>
               </g>
             )}
 
-            {/* Elevation profile silhouette */}
-            {chartData.hasEle && chartData.eleArea && (
-              <>
-                <path d={chartData.eleArea} fill="url(#etapa-ele-fill)" />
-                <path
-                  d={chartData.eleLine}
-                  fill="none"
-                  stroke="#C97A16"
-                  strokeWidth="1.85"
-                  opacity="0.92"
-                />
-              </>
-            )}
-
-            {/* Active overlay curves */}
-            {chartData.series.map((s) => (
-              <path
-                key={s.cfg.key}
-                d={s.path}
-                fill="none"
-                stroke={s.cfg.color}
-                strokeWidth="1.75"
-                strokeLinejoin="round"
-                opacity="0.92"
+            {/* Brushed selection band */}
+            {brushRect && (
+              <rect
+                x={brushRect.x}
+                y={LANE_HEADER_H}
+                width={brushRect.width}
+                height={geometry.totalPlotBottom - LANE_HEADER_H}
+                fill="var(--ink)"
+                fillOpacity="0.07"
+                stroke="var(--ink-3)"
+                strokeWidth="1"
               />
-            ))}
+            )}
 
-            {/* X-axis ticks */}
-            {chartData.xTicks.map((tick, i) => (
-              <g key={i}>
-                <line
-                  x1={tick.x}
-                  y1={PAD_T + PLOT_H}
-                  x2={tick.x}
-                  y2={PAD_T + PLOT_H + 4}
-                  stroke="#C9D0C2"
-                />
-                <text
-                  x={tick.x}
-                  y={PAD_T + PLOT_H + 17}
-                  textAnchor={i === 0 ? 'start' : i === chartData.xTicks.length - 1 ? 'end' : 'middle'}
-                  className="telemetry-axis-text"
-                >
-                  {tick.label}
+            {/* Stacked telemetry lanes */}
+            {geometry.lanes.map((lane) => (
+              <g key={lane.def.key} className={`tl-lane tl-${lane.def.key}`}>
+                {/* Dedicated top gutter text (never collides with curve) */}
+                <text x={PAD_L + 1} y={lane.laneTop + 12} className="tl-label">
+                  {lane.def.label} ({lane.def.unit})
                 </text>
+                <text
+                  x={SVG_W - PAD_R - 1}
+                  y={lane.laneTop + 12}
+                  textAnchor="end"
+                  className="tl-scale-txt"
+                >
+                  {formatEs(lane.ceilMax)} {lane.def.unit}
+                </text>
+
+                {/* Guides */}
+                <line
+                  x1={PAD_L}
+                  x2={SVG_W - PAD_R}
+                  y1={lane.plotTop + 0.5}
+                  y2={lane.plotTop + 0.5}
+                  className="tl-grid"
+                />
+                <line
+                  x1={PAD_L}
+                  x2={SVG_W - PAD_R}
+                  y1={lane.plotBottom + 0.5}
+                  y2={lane.plotBottom + 0.5}
+                  className="tl-base"
+                />
+
+                {/* FTP reference line */}
+                {lane.ftpY !== null && (
+                  <g>
+                    <line
+                      x1={PAD_L}
+                      x2={SVG_W - PAD_R}
+                      y1={lane.ftpY}
+                      y2={lane.ftpY}
+                      className="tl-ref"
+                    />
+                    <text
+                      x={SVG_W - PAD_R - 2}
+                      y={lane.ftpY - 4}
+                      textAnchor="end"
+                      className="tl-reflabel"
+                    >
+                      FTP {ftpWatts} W
+                    </text>
+                  </g>
+                )}
+
+                {/* Area (alt) */}
+                {lane.areaPath && (
+                  <path d={lane.areaPath} className="tl-area" fill={lane.def.colorVar} />
+                )}
+
+                {/* Curve */}
+                <path
+                  d={lane.linePath}
+                  className="tl-line"
+                  stroke={lane.def.colorVar}
+                />
               </g>
             ))}
 
-            {/* Plot baseline */}
-            <line
-              x1={PAD_L}
-              y1={PAD_T + PLOT_H}
-              x2={PAD_L + PLOT_W}
-              y2={PAD_T + PLOT_H}
-              stroke="#C9D0C2"
-              strokeWidth="1"
-            />
+            {/* X axis distance/time ticks */}
+            {geometry.xTicks.map((tick, i) => (
+              <text
+                key={i}
+                x={tick.x}
+                y={geometry.totalPlotBottom + 16}
+                textAnchor={
+                  i === 0 ? 'start' : i === geometry.xTicks.length - 1 ? 'end' : 'middle'
+                }
+                className="tl-tick"
+              >
+                {tick.label}
+              </text>
+            ))}
 
-            {/* Synchronized crosshair */}
+            {/* Synchronized crosshair & channel dots */}
             {hoveredPoint && hoveredSvgX !== null && (
-              <g>
+              <g pointerEvents="none">
                 <line
                   x1={hoveredSvgX}
-                  y1={PAD_T}
                   x2={hoveredSvgX}
-                  y2={PAD_T + PLOT_H}
-                  stroke="#14191F"
-                  strokeWidth="1.1"
-                  strokeDasharray="3 3"
-                  opacity="0.68"
+                  y1={LANE_HEADER_H}
+                  y2={geometry.totalPlotBottom}
+                  className="tl-cross"
                 />
-                {chartData.hasEle && hoveredPoint.elevationM !== undefined && (
-                  <circle
-                    cx={hoveredSvgX}
-                    cy={chartData.yEleOf(hoveredPoint.elevationM)}
-                    r="4"
-                    fill="#C97A16"
-                    stroke="#FFFFFF"
-                    strokeWidth="1.6"
-                  />
-                )}
-                {chartData.series.map((s) => {
-                  const val = s.cfg.accessor(hoveredPoint);
+                {geometry.lanes.map((lane) => {
+                  const val = lane.def.accessor(hoveredPoint);
                   if (val === undefined || !Number.isFinite(val)) return null;
                   return (
                     <circle
-                      key={s.cfg.key}
+                      key={lane.def.key}
                       cx={hoveredSvgX}
-                      cy={s.yOf(val)}
-                      r="4"
-                      fill={s.cfg.color}
-                      stroke="#FFFFFF"
-                      strokeWidth="1.6"
+                      cy={lane.yOfVal(val)}
+                      r="3.4"
+                      fill={lane.def.colorVar}
+                      className="tl-dot"
                     />
                   );
                 })}
               </g>
             )}
           </svg>
-
-          {/* Clean floating tooltip aligned to hovered crosshair */}
-          {hoveredPoint && hoveredSvgX !== null && (
-            <div
-              className={`telemetry-floating-tooltip tabular-nums ${flipTooltipLeft ? 'is-flipped' : ''}`}
-              style={{ left: `${tooltipLeftPct.toFixed(1)}%` }}
-              aria-hidden="true"
-            >
-              <div className="telemetry-tooltip-head mono">
-                <span>{(hoveredPoint.distanceM / 1000).toFixed(2)} km</span>
-                {hoveredPoint.gradePct !== undefined && (
-                  <span style={{ color: getGradeColor(hoveredPoint.gradePct) }}>
-                    {hoveredPoint.gradePct.toFixed(1)}%
-                  </span>
-                )}
-              </div>
-              <div className="telemetry-tooltip-rows mono">
-                {hoveredPoint.elevationM !== undefined && (
-                  <div>
-                    <em>Alt.</em>
-                    <strong>{Math.round(hoveredPoint.elevationM)} m</strong>
-                  </div>
-                )}
-                {hasPowerMeter && hoveredPoint.powerW !== undefined && (
-                  <div>
-                    <em>Pot.</em>
-                    <strong className="is-power">{Math.round(hoveredPoint.powerW)} W</strong>
-                  </div>
-                )}
-                {hoveredPoint.heartRateBpm !== undefined && (
-                  <div>
-                    <em>FC</em>
-                    <strong className="is-hr">{Math.round(hoveredPoint.heartRateBpm)} ppm</strong>
-                  </div>
-                )}
-                {hoveredPoint.speedKmh !== undefined && (
-                  <div>
-                    <em>Vel.</em>
-                    <strong>{hoveredPoint.speedKmh.toFixed(1)} km/h</strong>
-                  </div>
-                )}
-                {hoveredPoint.cadenceRpm !== undefined && (
-                  <div>
-                    <em>Cad.</em>
-                    <strong>{Math.round(hoveredPoint.cadenceRpm)} rpm</strong>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </section>

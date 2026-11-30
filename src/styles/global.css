@@ -2,17 +2,19 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  margin: 0;
 }
 
-html,
+html {
+  -webkit-text-size-adjust: 100%;
+  background: var(--bg);
+}
+
 body {
-  margin: 0;
-  padding: 0;
-  background-color: var(--bg-canvas);
-  color: var(--text-primary);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.5;
+  background: var(--bg);
+  color: var(--ink);
+  font: 400 14px/1.45 var(--font);
+  font-feature-settings: 'cv11', 'ss01';
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overflow-x: hidden;
@@ -22,14 +24,6 @@ body {
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-}
-
-h1,
-h2,
-h3,
-h4,
-p {
-  margin: 0;
 }
 
 button,
@@ -43,196 +37,193 @@ textarea {
 button {
   cursor: pointer;
   background: none;
-  border: none;
+  border: 0;
   padding: 0;
 }
 
 button:disabled {
   cursor: not-allowed;
-  opacity: 0.55;
+  opacity: 0.42;
 }
 
 a {
-  color: var(--text-primary);
-  text-decoration: underline;
-  text-decoration-color: var(--border-strong);
-  text-underline-offset: 2px;
+  color: inherit;
+  text-decoration: none;
 }
 
-a:hover {
-  text-decoration-color: var(--text-primary);
-}
-
-/* Visible accessible focus rings */
 :focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
 }
 
-/* Tabular numerals for telemetry & metrics */
+/* Tabular numerals across metrics, readouts, tables, and axes */
 .tabular-nums,
 .num,
-[data-numeric='true'],
-table td,
-table th {
+.tab,
+td,
+dd {
   font-variant-numeric: tabular-nums;
 }
 
 .mono {
+  font-variant-numeric: tabular-nums;
+}
+
+.code-mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 
-/* Shared hairline panel primitives */
-.panel {
-  background-color: var(--bg-panel);
-  border: 1px solid var(--border-hairline);
-  border-radius: 10px;
-  box-shadow: var(--shadow-panel);
+/* Swiss container */
+.wrap {
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 40px;
 }
 
-.panel-subtle {
-  background-color: var(--bg-subtle);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-md);
-}
-
-/* Shared button utilities */
+/* Shared button primitives */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 34px;
+  height: 32px;
   padding: 0 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-hairline);
-  background-color: var(--bg-panel);
-  color: var(--text-primary);
+  border-radius: var(--radius);
+  border: 1px solid var(--rule);
+  background: var(--bg);
+  color: var(--ink);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .btn:hover:not(:disabled) {
-  background-color: var(--bg-subtle);
-  border-color: var(--border-strong);
+  background: var(--bg-subtle);
+  border-color: var(--ink-3);
 }
 
 .btn-primary {
-  background-color: var(--ui-ink);
-  border-color: var(--ui-ink);
-  color: #FFFFFF;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--bg);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background-color: var(--ui-ink-hover);
-  border-color: var(--ui-ink-hover);
+  opacity: 0.88;
+  background: var(--ink);
+  border-color: var(--ink);
 }
 
-.btn-strava {
-  background-color: var(--ui-ink);
-  border-color: var(--ui-ink);
-  color: #FFFFFF;
+.btn-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
 }
 
-.btn-strava:hover:not(:disabled) {
-  background-color: var(--ui-ink-hover);
-  border-color: var(--ui-ink-hover);
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  border-color: transparent;
+  color: var(--ink);
 }
 
-/* App shell layout defaults & responsive rules */
-.etapa-layout {
-  display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
-  gap: var(--space-4);
-  width: 100%;
-  max-width: 1480px;
-  margin: 0 auto;
-  padding: var(--space-3) var(--space-4) var(--space-4);
-  flex: 1;
-  transition: grid-template-columns 180ms ease;
-}
-
-.etapa-layout.is-sidebar-collapsed {
-  grid-template-columns: 44px minmax(0, 1fr);
-}
-
-.etapa-layout--full {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.etapa-main {
-  min-width: 0;
+/* Section headings & structural rules */
+.sec-head {
   display: flex;
-  flex-direction: column;
-  gap: 14px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-bottom: 14px;
 }
 
-.etapa-hero-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7.5fr);
-  gap: 14px;
-  align-items: stretch;
+.sec-head h2,
+.sec-title {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
 }
 
-.etapa-detail-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 14px;
-  align-items: start;
+.sec-note {
+  color: var(--ink-3);
+  font-size: 13px;
 }
 
-.etapa-detail-grid.is-single {
-  grid-template-columns: minmax(0, 1fr);
+.rule-top {
+  border-top: 1px solid var(--rule);
 }
 
-@media (min-width: 561px) {
-  .etapa-detail-grid.is-single .zone-row {
-    grid-template-columns: minmax(210px, 280px) minmax(0, 1fr) 104px;
+/* Swiss table baseline */
+.tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.tbl th {
+  text-align: left;
+  font-weight: 400;
+  color: var(--ink-3);
+  padding: 0 0 8px;
+  border-bottom: 1px solid var(--rule-strong);
+  white-space: nowrap;
+}
+
+.tbl td {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.tbl tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.tbl .num {
+  text-align: right;
+}
+
+.tbl th + th,
+.tbl td + td {
+  padding-left: 12px;
+}
+
+/* Orchestrated entrance: rows rise in sequence */
+@keyframes etapa-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-@media (max-width: 1180px) {
-  .etapa-layout {
-    grid-template-columns: 236px minmax(0, 1fr);
-    padding: var(--space-3);
-    gap: var(--space-3);
-  }
-
-  .etapa-layout.is-sidebar-collapsed {
-    grid-template-columns: 44px minmax(0, 1fr);
-  }
-
-  .etapa-hero-grid,
-  .etapa-detail-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
+[data-r] {
+  animation: etapa-rise 480ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
 }
 
-@media (max-width: 860px) {
-  .etapa-layout,
-  .etapa-layout.is-sidebar-collapsed {
-    grid-template-columns: minmax(0, 1fr);
-    padding: var(--space-3);
-    gap: var(--space-3);
+@media (prefers-reduced-motion: reduce) {
+  [data-r] {
+    animation: none;
+    opacity: 1;
+    transform: none;
   }
 }
 
 @media (max-width: 640px) {
-  .etapa-layout,
-  .etapa-layout.is-sidebar-collapsed {
-    padding: var(--space-2);
-    gap: var(--space-2);
-  }
-
-  .etapa-main {
-    gap: var(--space-2);
+  .wrap {
+    padding: 0 16px;
   }
 }
 
-/* Scrollbar refinement */
+/* Subtle scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -243,10 +234,10 @@ table th {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  background: var(--rule);
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
+  background: var(--ink-3);
 }
