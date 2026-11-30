@@ -124,7 +124,10 @@ export function SeasonView({ rides, settings }: SeasonViewProps) {
           <div>
             <h1 className="season-title">Resumen de temporada</h1>
             <p className="season-sub">
-              Volumen semanal (últimas 8 semanas) y carga de entrenamiento CTL / ATL / TSB (42 días) · FTP {settings.ftpWatts} W
+              Volumen semanal (últimas 8 semanas) y carga de entrenamiento CTL / ATL / TSB (42 días) ·{' '}
+              {settings.hasPowerMeter
+                ? `FTP ${settings.ftpWatts} W`
+                : `FC máx ${settings.maxHrBpm} ppm`}
             </p>
           </div>
           <span className={`season-form-pill is-${formBadge.tone}`}>

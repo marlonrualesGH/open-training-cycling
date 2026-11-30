@@ -309,7 +309,9 @@ export function App() {
                   </div>
                 </div>
 
-                <div className="telemetry-strip tabular-nums">
+                <div
+                  className={`telemetry-strip tabular-nums ${settings.hasPowerMeter ? '' : 'is-no-power'}`}
+                >
                   <div className="telemetry-metric">
                     <span className="telemetry-metric-label">Distancia</span>
                     <strong className="telemetry-metric-value mono">
@@ -341,17 +343,19 @@ export function App() {
                     </strong>
                   </div>
 
-                  <div className="telemetry-metric">
-                    <span className="telemetry-metric-label">Potencia media / NP</span>
-                    <strong className="telemetry-metric-value mono is-power">
-                      {selectedRide.summary.avgPowerW !== undefined
-                        ? `${Math.round(selectedRide.summary.avgPowerW)} / ${Math.round(
-                            selectedRide.summary.normalizedPowerW ?? selectedRide.summary.avgPowerW,
-                          )}`
-                        : '—'}
-                      {selectedRide.summary.avgPowerW !== undefined && <span>W</span>}
-                    </strong>
-                  </div>
+                  {settings.hasPowerMeter && (
+                    <div className="telemetry-metric">
+                      <span className="telemetry-metric-label">Potencia media / NP</span>
+                      <strong className="telemetry-metric-value mono is-power">
+                        {selectedRide.summary.avgPowerW !== undefined
+                          ? `${Math.round(selectedRide.summary.avgPowerW)} / ${Math.round(
+                              selectedRide.summary.normalizedPowerW ?? selectedRide.summary.avgPowerW,
+                            )}`
+                          : '—'}
+                        {selectedRide.summary.avgPowerW !== undefined && <span>W</span>}
+                      </strong>
+                    </div>
+                  )}
 
                   <div className="telemetry-metric">
                     <span className="telemetry-metric-label">FC media</span>
@@ -369,7 +373,7 @@ export function App() {
                       {selectedRide.summary.tss !== undefined
                         ? Math.round(selectedRide.summary.tss)
                         : '—'}
-                      {selectedRide.summary.intensityFactor !== undefined && (
+                      {settings.hasPowerMeter && selectedRide.summary.intensityFactor !== undefined && (
                         <span className="telemetry-if-sub">
                           IF {selectedRide.summary.intensityFactor.toFixed(2)}
                         </span>
@@ -385,11 +389,13 @@ export function App() {
                   hoveredIndex={hoveredIndex}
                   onHoverIndex={setHoveredIndex}
                   ftpWatts={settings.ftpWatts}
+                  hasPowerMeter={settings.hasPowerMeter}
                 />
                 <TelemetryChart
                   ride={selectedRide}
                   hoveredIndex={hoveredIndex}
                   onHoverIndex={setHoveredIndex}
+                  hasPowerMeter={settings.hasPowerMeter}
                 />
               </div>
 

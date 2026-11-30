@@ -69,6 +69,10 @@
   border-top: 1px solid var(--border-hairline);
 }
 
+.telemetry-strip.is-no-power {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
 .telemetry-metric {
   display: flex;
   flex-direction: column;
@@ -164,6 +168,10 @@
 @media (max-width: 1180px) {
   .telemetry-strip {
     grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .telemetry-strip.is-no-power {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 

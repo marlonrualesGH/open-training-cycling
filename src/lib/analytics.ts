@@ -1,11 +1,14 @@
 import type {
   AthleteSettings,
+  HrZoneMethod,
   PeakEffort,
+  PowerZoneMethod,
   Ride,
   RideSplit,
   RideSummary,
   TrackPoint,
   ZoneBucket,
+  ZoneDefinition,
 } from '../types/ride';
 
 const EARTH_RADIUS_M = 6_371_000;
@@ -263,8 +266,11 @@ function computeHrTss(
 
   if (hrSamples === 0) return undefined;
 
-  // 1 hour at lactate threshold (~85% HR reserve) equals 100 TSS
-  const lthrHrr = 0.85;
+  // 1 hour at lactate threshold (LTHR or ~85% HR reserve) equals 100 TSS
+  const lthrHrr =
+    typeof settings.lthrBpm === 'number' && Number.isFinite(settings.lthrBpm)
+      ? clamp((settings.lthrBpm - restHr) / hrSpan, 0.65, 0.95)
+      : 0.85;
   const thresholdTrimp1h = 60 * lthrHrr * 0.64 * Math.exp(1.92 * lthrHrr);
   return Math.round((trimp / thresholdTrimp1h) * 100);
 }
@@ -379,10 +385,14 @@ export function computeRideSummary(
 
   maxSpeedKmh = Number(Math.max(maxSpeedKmh, avgSpeedKmh).toFixed(1));
 
+  const hasPowerMeter = settings.hasPowerMeter !== false;
+
   const avgPowerW =
-    powerWeightTime > 0 ? Math.round(powerWeightedSum / powerWeightTime) : undefined;
+    hasPowerMeter && powerWeightTime > 0
+      ? Math.round(powerWeightedSum / powerWeightTime)
+      : undefined;
   const normalizedPowerW =
-    avgPowerW !== undefined ? computeNormalizedPower(points) : undefined;
+    hasPowerMeter && avgPowerW !== undefined ? computeNormalizedPower(points) : undefined;
   const avgHrBpm =
     hrWeightTime > 0 ? Math.round(hrWeightedSum / hrWeightTime) : undefined;
   const avgCadenceRpm =
@@ -392,7 +402,7 @@ export function computeRideSummary(
   let intensityFactor: number | undefined;
   let tss: number | undefined;
 
-  if (normalizedPowerW !== undefined && roundedMovingSec > 0) {
+  if (hasPowerMeter && normalizedPowerW !== undefined && roundedMovingSec > 0) {
     const rawIf = normalizedPowerW / ftp;
     intensityFactor = Number(rawIf.toFixed(2));
     tss = Math.round(((roundedMovingSec * normalizedPowerW * rawIf) / (ftp * 3600)) * 100);
@@ -401,7 +411,7 @@ export function computeRideSummary(
   }
 
   let caloriesKcal: number | undefined;
-  if (totalWorkJoules > 0) {
+  if (hasPowerMeter && totalWorkJoules > 0) {
     // At ~23.9% gross cycling efficiency, 1 kJ of mechanical work ≈ 1 kcal burned
     caloriesKcal = Math.round(totalWorkJoules / 1000);
   } else if (avgHrBpm !== undefined && roundedMovingSec > 0) {
@@ -423,7 +433,7 @@ export function computeRideSummary(
     maxSpeedKmh,
     avgPowerW,
     normalizedPowerW,
-    maxPowerW,
+    maxPowerW: hasPowerMeter ? maxPowerW : undefined,
     avgHrBpm,
     maxHrBpm,
     avgCadenceRpm,
@@ -525,20 +535,182 @@ export function computeSplits(points: TrackPoint[], splitKm = 5): RideSplit[] {
   return splits;
 }
 
+const HR_PRESETS: Record<Exclude<HrZoneMethod, 'custom'>, ZoneDefinition[]> = {
+  karvonen: [
+    { zone: 'Z1', name: 'Recuperación', minPct: 0, maxPct: 60, color: '#86909A' },
+    { zone: 'Z2', name: 'Aeróbico base', minPct: 60, maxPct: 70, color: '#1B5E9E' },
+    { zone: 'Z3', name: 'Tempo aeróbico', minPct: 70, maxPct: 80, color: '#2D7D5F' },
+    { zone: 'Z4', name: 'Umbral anaeróbico', minPct: 80, maxPct: 90, color: '#C97A16' },
+    { zone: 'Z5', name: 'Máximo', minPct: 90, maxPct: 100, color: '#C83E3B' },
+  ],
+  max_hr: [
+    { zone: 'Z1', name: 'Recuperación', minPct: 0, maxPct: 60, color: '#86909A' },
+    { zone: 'Z2', name: 'Aeróbico base', minPct: 60, maxPct: 70, color: '#1B5E9E' },
+    { zone: 'Z3', name: 'Tempo', minPct: 70, maxPct: 80, color: '#2D7D5F' },
+    { zone: 'Z4', name: 'Umbral', minPct: 80, maxPct: 90, color: '#C97A16' },
+    { zone: 'Z5', name: 'VO2 máx.', minPct: 90, maxPct: 100, color: '#C83E3B' },
+  ],
+  friel_lthr: [
+    { zone: 'Z1', name: 'Recuperación', minPct: 0, maxPct: 81, color: '#86909A' },
+    { zone: 'Z2', name: 'Resistencia aeróbica', minPct: 81, maxPct: 89, color: '#1B5E9E' },
+    { zone: 'Z3', name: 'Tempo', minPct: 90, maxPct: 93, color: '#2D7D5F' },
+    { zone: 'Z4', name: 'Sub-umbral', minPct: 94, maxPct: 99, color: '#C97A16' },
+    { zone: 'Z5a', name: 'Super-umbral', minPct: 100, maxPct: 102, color: '#E05A2B' },
+    { zone: 'Z5b', name: 'Capacidad aeróbica', minPct: 103, maxPct: 106, color: '#C83E3B' },
+    { zone: 'Z5c', name: 'Anaeróbico', minPct: 106, maxPct: 120, color: '#7A2848' },
+  ],
+  seiler_3: [
+    { zone: 'Z1', name: 'Baja intensidad (LT1)', minPct: 0, maxPct: 77, color: '#1B5E9E' },
+    { zone: 'Z2', name: 'Umbral / Tempo', minPct: 77, maxPct: 87, color: '#C97A16' },
+    { zone: 'Z3', name: 'Alta intensidad (VO2)', minPct: 87, maxPct: 100, color: '#C83E3B' },
+  ],
+};
+
+const POWER_PRESETS: Record<Exclude<PowerZoneMethod, 'custom'>, ZoneDefinition[]> = {
+  coggan_6: [
+    { zone: 'Z1', name: 'Recuperación activa', minPct: 0, maxPct: 56, color: '#86909A' },
+    { zone: 'Z2', name: 'Resistencia', minPct: 56, maxPct: 75, color: '#1B5E9E' },
+    { zone: 'Z3', name: 'Tempo', minPct: 76, maxPct: 90, color: '#2D7D5F' },
+    { zone: 'Z4', name: 'Umbral (FTP)', minPct: 91, maxPct: 105, color: '#C97A16' },
+    { zone: 'Z5', name: 'VO2 máx.', minPct: 106, maxPct: 120, color: '#E05A2B' },
+    { zone: 'Z6', name: 'Anaeróbico / Neuromuscular', minPct: 121, maxPct: 200, color: '#C83E3B' },
+  ],
+  seiler_3: [
+    { zone: 'Z1', name: 'Baja intensidad (LT1)', minPct: 0, maxPct: 75, color: '#1B5E9E' },
+    { zone: 'Z2', name: 'Umbral / Tempo', minPct: 75, maxPct: 95, color: '#C97A16' },
+    { zone: 'Z3', name: 'Alta intensidad (VO2+)', minPct: 95, maxPct: 200, color: '#C83E3B' },
+  ],
+};
+
+export function getPresetHrZones(method: HrZoneMethod): ZoneDefinition[] {
+  const source = method === 'custom' ? HR_PRESETS.karvonen : HR_PRESETS[method];
+  return source.map((z) => ({ ...z }));
+}
+
+export function getPresetPowerZones(method: PowerZoneMethod): ZoneDefinition[] {
+  const source = method === 'custom' ? POWER_PRESETS.coggan_6 : POWER_PRESETS[method];
+  return source.map((z) => ({ ...z }));
+}
+
+export function getHrZoneMethodLabel(method: HrZoneMethod): string {
+  switch (method) {
+    case 'karvonen':
+      return 'Karvonen (HRR)';
+    case 'max_hr':
+      return '% FC Máx';
+    case 'friel_lthr':
+      return 'Joe Friel (LTHR)';
+    case 'seiler_3':
+      return 'Polarizado (Seiler 3Z)';
+    case 'custom':
+      return 'Manual';
+  }
+}
+
+export function getPowerZoneMethodLabel(method: PowerZoneMethod): string {
+  switch (method) {
+    case 'coggan_6':
+      return 'Coggan (6Z)';
+    case 'seiler_3':
+      return 'Polarizado (Seiler 3Z)';
+    case 'custom':
+      return 'Manual';
+  }
+}
+
+export function getEffectiveHrZones(settings: AthleteSettings): ZoneDefinition[] {
+  if (settings.hrZoneMethod === 'custom' && settings.hrZones && settings.hrZones.length > 0) {
+    return settings.hrZones;
+  }
+  return getPresetHrZones(settings.hrZoneMethod);
+}
+
+export function getEffectivePowerZones(settings: AthleteSettings): ZoneDefinition[] {
+  if (settings.powerZoneMethod === 'custom' && settings.powerZones && settings.powerZones.length > 0) {
+    return settings.powerZones;
+  }
+  return getPresetPowerZones(settings.powerZoneMethod);
+}
+
+export function computeHrBoundaryBpm(pct: number, settings: AthleteSettings): number {
+  const safeMax = Math.max(110, settings.maxHrBpm);
+  const safeRest = Math.min(safeMax - 20, Math.max(30, settings.restingHrBpm));
+  const safeLthr =
+    typeof settings.lthrBpm === 'number' && Number.isFinite(settings.lthrBpm)
+      ? clamp(settings.lthrBpm, 90, safeMax)
+      : Math.round(safeMax * 0.88);
+
+  const basis =
+    settings.hrZoneMethod === 'custom'
+      ? settings.hrCustomBasis ?? 'max_hr'
+      : settings.hrZoneMethod;
+
+  if (basis === 'karvonen') {
+    return Math.round(safeRest + (safeMax - safeRest) * (pct / 100));
+  }
+  if (basis === 'friel_lthr') {
+    return Math.round(safeLthr * (pct / 100));
+  }
+  return Math.round(safeMax * (pct / 100));
+}
+
+export function computePowerBoundaryWatts(pct: number, ftpWatts: number): number {
+  const safeFtp = Math.max(50, ftpWatts);
+  return Math.round(safeFtp * (pct / 100));
+}
+
+export function formatHrZoneRange(
+  zoneDef: ZoneDefinition,
+  index: number,
+  total: number,
+  settings: AthleteSettings,
+): string {
+  const lowBpm = computeHrBoundaryBpm(zoneDef.minPct, settings);
+  const highBpm = computeHrBoundaryBpm(zoneDef.maxPct, settings);
+  if (index === 0) return `< ${highBpm} ppm`;
+  if (index === total - 1) return `≥ ${lowBpm} ppm`;
+  return `${lowBpm}–${highBpm} ppm`;
+}
+
+export function formatPowerZoneRange(
+  zoneDef: ZoneDefinition,
+  index: number,
+  total: number,
+  ftpWatts: number,
+): string {
+  const lowW = computePowerBoundaryWatts(zoneDef.minPct, ftpWatts);
+  const highW = computePowerBoundaryWatts(zoneDef.maxPct, ftpWatts);
+  if (index === 0) return `< ${highW} W`;
+  if (index === total - 1) return `≥ ${lowW} W`;
+  return `${lowW}–${highW} W`;
+}
+
 /**
- * Coggan 7-zone power distribution in Spanish.
+ * Power zone distribution in Spanish using the athlete's configured power zone model.
  */
-export function computePowerZones(points: TrackPoint[], ftp: number): ZoneBucket[] {
-  const safeFtp = Math.max(50, ftp);
-  const defs = [
-    { zone: 'Z1', name: 'Recuperación activa', min: 0, max: 0.55, color: '#86909A' },
-    { zone: 'Z2', name: 'Resistencia', min: 0.55, max: 0.75, color: '#1B5E9E' },
-    { zone: 'Z3', name: 'Tempo', min: 0.75, max: 0.90, color: '#2D7D5F' },
-    { zone: 'Z4', name: 'Umbral', min: 0.90, max: 1.05, color: '#C97A16' },
-    { zone: 'Z5', name: 'VO2 máx.', min: 1.05, max: 1.20, color: '#E05A2B' },
-    { zone: 'Z6', name: 'Capacidad anaeróbica', min: 1.20, max: 1.50, color: '#C83E3B' },
-    { zone: 'Z7', name: 'Neuromuscular', min: 1.50, max: Infinity, color: '#7A2848' },
-  ];
+export function computePowerZones(
+  points: TrackPoint[],
+  settingsOrFtp: AthleteSettings | number,
+): ZoneBucket[] {
+  const settings: AthleteSettings =
+    typeof settingsOrFtp === 'number'
+      ? {
+          ftpWatts: settingsOrFtp,
+          maxHrBpm: 188,
+          restingHrBpm: 52,
+          weightKg: 70,
+          hasPowerMeter: true,
+          hrZoneMethod: 'karvonen',
+          powerZoneMethod: 'coggan_6',
+        }
+      : settingsOrFtp;
+
+  const safeFtp = Math.max(50, settings.ftpWatts);
+  const defs = getEffectivePowerZones(settings);
+  const thresholdsW = defs.slice(0, -1).map((d, i) => {
+    const nextMin = defs[i + 1]?.minPct ?? d.maxPct;
+    return computePowerBoundaryWatts(Math.max(d.maxPct, nextMin), safeFtp);
+  });
 
   const seconds = new Array<number>(defs.length).fill(0);
   let totalSec = 0;
@@ -549,28 +721,19 @@ export function computePowerZones(points: TrackPoint[], ftp: number): ZoneBucket
     if (dt <= 0 || dt > 30 || typeof p.powerW !== 'number' || !Number.isFinite(p.powerW)) {
       continue;
     }
-    const ratio = p.powerW / safeFtp;
-    let idx = defs.findIndex((d) => ratio < d.max);
+    let idx = thresholdsW.findIndex((limitW) => p.powerW! < limitW);
     if (idx === -1) idx = defs.length - 1;
     seconds[idx] += dt;
     totalSec += dt;
   }
 
   return defs.map((d, i) => {
-    const lowW = Math.round(safeFtp * d.min);
-    const highW = Number.isFinite(d.max) ? Math.round(safeFtp * d.max) : null;
-    const rangeLabel =
-      i === 0
-        ? `< ${highW} W`
-        : highW === null
-          ? `> ${lowW} W`
-          : `${lowW}–${highW} W`;
     const sec = Math.round(seconds[i]);
     const pct = totalSec > 0 ? Number(((seconds[i] / totalSec) * 100).toFixed(1)) : 0;
     return {
       zone: d.zone,
       name: d.name,
-      rangeLabel,
+      rangeLabel: formatPowerZoneRange(d, i, defs.length, safeFtp),
       seconds: sec,
       pct,
       color: d.color,
@@ -579,17 +742,30 @@ export function computePowerZones(points: TrackPoint[], ftp: number): ZoneBucket
 }
 
 /**
- * 5-zone heart rate distribution in Spanish based on max HR.
+ * Heart rate zone distribution in Spanish using the athlete's configured HR zone model.
  */
-export function computeHrZones(points: TrackPoint[], maxHr: number): ZoneBucket[] {
-  const safeMax = Math.max(120, maxHr);
-  const defs = [
-    { zone: 'Z1', name: 'Recuperación', min: 0, max: 0.60, color: '#86909A' },
-    { zone: 'Z2', name: 'Aeróbico base', min: 0.60, max: 0.70, color: '#1B5E9E' },
-    { zone: 'Z3', name: 'Tempo aeróbico', min: 0.70, max: 0.80, color: '#2D7D5F' },
-    { zone: 'Z4', name: 'Umbral anaeróbico', min: 0.80, max: 0.90, color: '#C97A16' },
-    { zone: 'Z5', name: 'Máximo', min: 0.90, max: Infinity, color: '#C83E3B' },
-  ];
+export function computeHrZones(
+  points: TrackPoint[],
+  settingsOrMaxHr: AthleteSettings | number,
+): ZoneBucket[] {
+  const settings: AthleteSettings =
+    typeof settingsOrMaxHr === 'number'
+      ? {
+          ftpWatts: 250,
+          maxHrBpm: Math.max(120, settingsOrMaxHr),
+          restingHrBpm: 52,
+          weightKg: 70,
+          hasPowerMeter: true,
+          hrZoneMethod: 'max_hr',
+          powerZoneMethod: 'coggan_6',
+        }
+      : settingsOrMaxHr;
+
+  const defs = getEffectiveHrZones(settings);
+  const thresholdsBpm = defs.slice(0, -1).map((d, i) => {
+    const nextMin = defs[i + 1]?.minPct ?? d.maxPct;
+    return computeHrBoundaryBpm(Math.max(d.maxPct, nextMin), settings);
+  });
 
   const seconds = new Array<number>(defs.length).fill(0);
   let totalSec = 0;
@@ -606,28 +782,19 @@ export function computeHrZones(points: TrackPoint[], maxHr: number): ZoneBucket[
     ) {
       continue;
     }
-    const ratio = p.heartRateBpm / safeMax;
-    let idx = defs.findIndex((d) => ratio < d.max);
+    let idx = thresholdsBpm.findIndex((limitBpm) => p.heartRateBpm! < limitBpm);
     if (idx === -1) idx = defs.length - 1;
     seconds[idx] += dt;
     totalSec += dt;
   }
 
   return defs.map((d, i) => {
-    const lowBpm = Math.round(safeMax * d.min);
-    const highBpm = Number.isFinite(d.max) ? Math.round(safeMax * d.max) : null;
-    const rangeLabel =
-      i === 0
-        ? `< ${highBpm} ppm`
-        : highBpm === null
-          ? `> ${lowBpm} ppm`
-          : `${lowBpm}–${highBpm} ppm`;
     const sec = Math.round(seconds[i]);
     const pct = totalSec > 0 ? Number(((seconds[i] / totalSec) * 100).toFixed(1)) : 0;
     return {
       zone: d.zone,
       name: d.name,
-      rangeLabel,
+      rangeLabel: formatHrZoneRange(d, i, defs.length, settings),
       seconds: sec,
       pct,
       color: d.color,

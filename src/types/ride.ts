@@ -52,11 +52,30 @@ export interface Ride {
   splits: RideSplit[];
 }
 
+export type HrZoneMethod = 'karvonen' | 'max_hr' | 'friel_lthr' | 'seiler_3' | 'custom';
+export type PowerZoneMethod = 'coggan_6' | 'seiler_3' | 'custom';
+export type HrCustomBasis = 'karvonen' | 'max_hr' | 'friel_lthr';
+
+export interface ZoneDefinition {
+  zone: string;
+  name: string;
+  minPct: number;
+  maxPct: number;
+  color: string;
+}
+
 export interface AthleteSettings {
-  ftpWatts: number;       // default 250
-  maxHrBpm: number;       // default 188
-  restingHrBpm: number;   // default 52
-  weightKg: number;       // default 70
+  ftpWatts: number;         // default 250
+  maxHrBpm: number;         // default 188
+  restingHrBpm: number;     // default 52
+  weightKg: number;         // default 70
+  hasPowerMeter: boolean;   // default true
+  hrZoneMethod: HrZoneMethod; // default 'karvonen'
+  hrCustomBasis?: HrCustomBasis;
+  lthrBpm?: number;         // default Math.round(maxHrBpm * 0.88)
+  hrZones?: ZoneDefinition[];
+  powerZoneMethod: PowerZoneMethod; // default 'coggan_6'
+  powerZones?: ZoneDefinition[];
 }
 
 export interface ZoneBucket {

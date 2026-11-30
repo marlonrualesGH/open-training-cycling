@@ -1,6 +1,11 @@
 import { useMemo, useState } from 'react';
 import { BarChart3 } from 'lucide-react';
-import { computeHrZones, computePowerZones } from '../lib/analytics';
+import {
+  computeHrZones,
+  computePowerZones,
+  getHrZoneMethodLabel,
+  getPowerZoneMethodLabel,
+} from '../lib/analytics';
 import { AthleteSettings, Ride } from '../types/ride';
 import './ZonesPanel.css';
 
@@ -22,19 +27,33 @@ function formatZoneTime(seconds: number): string {
   return `${m}:${String(rem).padStart(2, '0')}`;
 }
 
+function getHrSubtitle(settings: AthleteSettings): string {
+  const methodLabel = getHrZoneMethodLabel(settings.hrZoneMethod);
+  if (settings.hrZoneMethod === 'karvonen' || settings.hrZoneMethod === 'custom') {
+    return `${methodLabel} · FC máx ${settings.maxHrBpm} / reposo ${settings.restingHrBpm} ppm`;
+  }
+  if (settings.hrZoneMethod === 'friel_lthr') {
+    const lthr = settings.lthrBpm ?? Math.round(settings.maxHrBpm * 0.88);
+    return `${methodLabel} · Umbral ${lthr} ppm`;
+  }
+  return `${methodLabel} · FC máx ${settings.maxHrBpm} ppm`;
+}
+
 export function ZonesPanel({ ride, settings }: ZonesPanelProps) {
-  const hasPower = useMemo(
+  const hasPowerData = useMemo(
     () => ride.points.some((p) => typeof p.powerW === 'number' && p.powerW > 0),
     [ride.points],
   );
+  const hasPower = settings.hasPowerMeter && hasPowerData;
   const hasHr = useMemo(
     () => ride.points.some((p) => typeof p.heartRateBpm === 'number' && p.heartRateBpm > 0),
     [ride.points],
   );
 
   const [preferredMode, setPreferredMode] = useState<ZoneMode>('power');
-  const activeMode: ZoneMode =
-    preferredMode === 'power' && hasPower
+  const activeMode: ZoneMode = !settings.hasPowerMeter
+    ? 'hr'
+    : preferredMode === 'power' && hasPower
       ? 'power'
       : preferredMode === 'hr' && hasHr
         ? 'hr'
@@ -44,18 +63,20 @@ export function ZonesPanel({ ride, settings }: ZonesPanelProps) {
 
   const buckets = useMemo(() => {
     if (activeMode === 'power' && hasPower) {
-      return computePowerZones(ride.points, settings.ftpWatts);
+      return computePowerZones(ride.points, settings);
     }
     if (hasHr) {
-      return computeHrZones(ride.points, settings.maxHrBpm);
+      return computeHrZones(ride.points, settings);
     }
     return [];
-  }, [activeMode, hasPower, hasHr, ride.points, settings.ftpWatts, settings.maxHrBpm]);
+  }, [activeMode, hasPower, hasHr, ride.points, settings]);
 
   const maxPct = useMemo(
     () => Math.max(10, ...buckets.map((b) => b.pct)),
     [buckets],
   );
+
+  const powerMethodLabel = getPowerZoneMethodLabel(settings.powerZoneMethod);
 
   return (
     <section className="zones-panel panel" aria-label="Distribución por zonas">
@@ -65,18 +86,18 @@ export function ZonesPanel({ ride, settings }: ZonesPanelProps) {
           <div>
             <h2 className="zones-title">
               {activeMode === 'power'
-                ? 'Zonas de potencia (Coggan)'
+                ? `Zonas de potencia (${powerMethodLabel})`
                 : 'Zonas de frecuencia cardíaca'}
             </h2>
             <p className="zones-subtitle mono">
               {activeMode === 'power'
-                ? `Referencia FTP: ${settings.ftpWatts} W`
-                : `Referencia FC máx: ${settings.maxHrBpm} ppm`}
+                ? `${powerMethodLabel} · FTP ${settings.ftpWatts} W`
+                : getHrSubtitle(settings)}
             </p>
           </div>
         </div>
 
-        {hasPower && hasHr && (
+        {settings.hasPowerMeter && hasPower && hasHr && (
           <div className="zones-switch" role="group" aria-label="Tipo de zonas">
             <button
               type="button"
@@ -98,7 +119,9 @@ export function ZonesPanel({ ride, settings }: ZonesPanelProps) {
 
       {buckets.length === 0 ? (
         <div className="zones-empty">
-          Esta salida no contiene datos de potencia ni de frecuencia cardíaca para calcular zonas.
+          {settings.hasPowerMeter
+            ? 'Esta salida no contiene datos de potencia ni de frecuencia cardíaca para calcular zonas.'
+            : 'Esta salida no contiene datos de frecuencia cardíaca para calcular zonas.'}
         </div>
       ) : (
         <div className="zones-list">

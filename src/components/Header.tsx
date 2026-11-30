@@ -60,11 +60,24 @@ export function Header({
             type="button"
             className="btn etapa-ftp-badge"
             onClick={onOpenSettings}
-            title="Configurar FTP, frecuencia cardíaca y peso"
+            title={
+              settings.hasPowerMeter
+                ? 'Configurar potenciómetro, FTP, frecuencia cardíaca y zonas'
+                : 'Configurar frecuencia cardíaca, zonas y peso'
+            }
           >
             <SlidersHorizontal size={14} aria-hidden="true" />
-            <span>FTP</span>
-            <strong className="tabular-nums">{settings.ftpWatts} W</strong>
+            {settings.hasPowerMeter ? (
+              <>
+                <span>FTP</span>
+                <strong className="tabular-nums">{settings.ftpWatts} W</strong>
+              </>
+            ) : (
+              <>
+                <span>FC máx</span>
+                <strong className="tabular-nums">{settings.maxHrBpm} ppm</strong>
+              </>
+            )}
           </button>
 
           <button

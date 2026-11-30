@@ -7,6 +7,7 @@ interface TelemetryChartProps {
   ride: Ride;
   hoveredIndex: number | null;
   onHoverIndex: (idx: number | null) => void;
+  hasPowerMeter?: boolean;
 }
 
 type OverlayKey = 'power' | 'hr' | 'speed' | 'cadence';
@@ -59,16 +60,26 @@ const PAD_B = 30;
 const PLOT_W = CHART_W - PAD_L - PAD_R;
 const PLOT_H = CHART_H - PAD_T - PAD_B;
 
-export function TelemetryChart({ ride, hoveredIndex, onHoverIndex }: TelemetryChartProps) {
+export function TelemetryChart({
+  ride,
+  hoveredIndex,
+  onHoverIndex,
+  hasPowerMeter = true,
+}: TelemetryChartProps) {
+  const visibleOverlays = useMemo(
+    () => (hasPowerMeter ? OVERLAYS : OVERLAYS.filter((o) => o.key !== 'power')),
+    [hasPowerMeter],
+  );
+
   const availability = useMemo(() => {
     return {
-      power: ride.points.some((p) => p.powerW !== undefined),
+      power: hasPowerMeter && ride.points.some((p) => p.powerW !== undefined),
       hr: ride.points.some((p) => p.heartRateBpm !== undefined),
       speed: ride.points.some((p) => p.speedKmh !== undefined),
       cadence: ride.points.some((p) => p.cadenceRpm !== undefined),
       elevation: ride.points.some((p) => p.elevationM !== undefined),
     };
-  }, [ride.points]);
+  }, [ride.points, hasPowerMeter]);
 
   const [enabled, setEnabled] = useState<Record<OverlayKey, boolean>>({
     power: true,
@@ -138,7 +149,7 @@ export function TelemetryChart({ ride, hoveredIndex, onHoverIndex }: TelemetryCh
     }
 
     // Overlay series
-    const series = OVERLAYS.filter((o) => availability[o.key] && enabled[o.key]).map((cfg) => {
+    const series = visibleOverlays.filter((o) => availability[o.key] && enabled[o.key]).map((cfg) => {
       let minV = Infinity;
       let maxV = -Infinity;
       for (const p of pts) {
@@ -205,7 +216,7 @@ export function TelemetryChart({ ride, hoveredIndex, onHoverIndex }: TelemetryCh
       xTicks,
       series,
     };
-  }, [ride.points, availability, enabled]);
+  }, [ride.points, availability, enabled, visibleOverlays]);
 
   const handlePointerMove = (e: React.MouseEvent<SVGSVGElement>) => {
     if (!chartData || ride.points.length === 0) return;
@@ -247,7 +258,7 @@ export function TelemetryChart({ ride, hoveredIndex, onHoverIndex }: TelemetryCh
         </div>
 
         <div className="telemetry-toggles" role="group" aria-label="Capas de telemetría">
-          {OVERLAYS.map((cfg) => {
+          {visibleOverlays.map((cfg) => {
             const available = availability[cfg.key];
             const isOn = available && enabled[cfg.key];
             return (
@@ -299,7 +310,7 @@ export function TelemetryChart({ ride, hoveredIndex, onHoverIndex }: TelemetryCh
                 <strong>{hoveredPoint.gradePct.toFixed(1)}%</strong>
               </span>
             )}
-            {hoveredPoint.powerW !== undefined && (
+            {hasPowerMeter && hoveredPoint.powerW !== undefined && (
               <span className="telemetry-readout-chip is-power">
                 <em>Pot.</em>
                 <strong>{Math.round(hoveredPoint.powerW)} W</strong>
