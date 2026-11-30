@@ -1,0 +1,122 @@
+.upload-dropzone-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.upload-dropzone {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-md);
+  background-color: var(--bg-subtle);
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+}
+
+.upload-dropzone:hover,
+.upload-dropzone.is-dragging {
+  border-color: var(--accent-cobalt);
+  background-color: var(--accent-cobalt-soft);
+}
+
+.upload-dropzone.is-loading {
+  cursor: progress;
+  opacity: 0.78;
+}
+
+.upload-input-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.upload-dropzone-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-hairline);
+  color: var(--accent-cobalt);
+}
+
+.upload-dropzone-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.upload-dropzone-title {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.upload-dropzone-sub {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.upload-spin {
+  animation: etapa-spin 0.9s linear infinite;
+}
+
+@keyframes etapa-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.upload-error-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid rgba(200, 62, 59, 0.35);
+  background-color: var(--accent-crimson-soft);
+  color: #8E2321;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.upload-error-icon {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--accent-crimson);
+}
+
+.upload-error-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.upload-error-close {
+  flex-shrink: 0;
+  padding: 2px;
+  color: #8E2321;
+  border-radius: var(--radius-sm);
+}
+
+.upload-error-close:hover {
+  background-color: rgba(200, 62, 59, 0.12);
+}

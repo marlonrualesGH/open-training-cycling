@@ -1,0 +1,63 @@
+:root {
+  /* Surfaces */
+  --bg-canvas: #F7F8F5;
+  --bg-app: #F7F8F5;
+  --bg-panel: #FFFFFF;
+  --bg-subtle: #EFF2EC;
+  --bg-surface: #EFF2EC;
+  --bg-hover: #E8ECE4;
+
+  /* Borders */
+  --border-hairline: #E3E6DE;
+  --border-strong: #CDD3C7;
+
+  /* Typography colors */
+  --text-primary: #14191F;
+  --text-secondary: #5A646E;
+  --text-muted: #86909A;
+
+  /* Telemetry & semantic accents */
+  --accent-cobalt: #1B5E9E;
+  --accent-primary: #1B5E9E;
+  --accent-cobalt-soft: rgba(27, 94, 158, 0.1);
+
+  --accent-ochre: #C97A16;
+  --accent-elevation: #C97A16;
+  --accent-ochre-soft: rgba(201, 122, 22, 0.12);
+
+  --accent-crimson: #C83E3B;
+  --accent-hr: #C83E3B;
+  --accent-crimson-soft: rgba(200, 62, 59, 0.1);
+
+  --accent-pine: #2D7D5F;
+  --accent-cadence: #2D7D5F;
+  --accent-pine-soft: rgba(45, 125, 95, 0.1);
+
+  --accent-strava: #E05A2B;
+  --accent-warning: #E05A2B;
+  --accent-strava-soft: rgba(224, 90, 43, 0.1);
+
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Radii & Spacing */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 9999px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  /* Focus ring */
+  --focus-ring: 0 0 0 2px #FFFFFF, 0 0 0 4px #1B5E9E;
+
+  /* Subtle elevation (hairline-first aesthetic, minimal shadow for modals only) */
+  --shadow-modal: 0 12px 32px rgba(20, 25, 31, 0.12), 0 0 0 1px #E3E6DE;
+}

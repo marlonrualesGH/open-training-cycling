@@ -1,0 +1,241 @@
+.season-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.season-header-card {
+  padding: var(--space-4) var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.season-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.season-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.season-sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.season-form-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-hairline);
+  font-size: 12px;
+  color: var(--text-secondary);
+  background-color: var(--bg-subtle);
+}
+
+.season-form-pill.is-fresh {
+  background-color: var(--accent-pine-soft);
+  border-color: rgba(45, 125, 95, 0.3);
+  color: var(--accent-pine);
+}
+
+.season-form-pill.is-optimal {
+  background-color: var(--accent-cobalt-soft);
+  border-color: rgba(27, 94, 158, 0.3);
+  color: var(--accent-cobalt);
+}
+
+.season-form-pill.is-load {
+  background-color: var(--accent-ochre-soft);
+  border-color: rgba(201, 122, 22, 0.3);
+  color: #9A5B0B;
+}
+
+.season-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-hairline);
+}
+
+.season-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.season-kpi-label {
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.season-kpi-val {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.season-kpi-val.is-ele,
+.is-ele {
+  color: var(--accent-ochre);
+}
+
+.season-kpi-val.is-tss {
+  color: var(--text-primary);
+}
+
+.season-kpi-val.is-ctl,
+.is-ctl {
+  color: var(--accent-cobalt);
+}
+
+.is-atl {
+  color: var(--accent-crimson);
+}
+
+.is-tsb {
+  color: var(--accent-pine);
+}
+
+.season-charts-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+
+.season-chart-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.season-chart-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 12px var(--space-4);
+  border-bottom: 1px solid var(--border-hairline);
+  flex-wrap: wrap;
+}
+
+.season-chart-title-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.season-chart-title-group h2 {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.season-icon-vol {
+  color: var(--accent-cobalt);
+}
+
+.season-icon-pmc {
+  color: var(--accent-pine);
+}
+
+.season-legend {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.season-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.season-swatch {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+}
+
+.season-swatch.is-dist {
+  background-color: var(--accent-cobalt);
+}
+
+.season-swatch.is-ele {
+  background-color: var(--accent-ochre);
+}
+
+.season-swatch.is-atl {
+  background-color: var(--accent-crimson);
+}
+
+.season-swatch.is-tsb {
+  background-color: var(--accent-pine);
+}
+
+.season-readout-bar {
+  min-height: 34px;
+  padding: 6px var(--space-4);
+  background-color: var(--bg-subtle);
+  border-bottom: 1px solid var(--border-hairline);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.season-readout-hint {
+  color: var(--text-muted);
+}
+
+.season-svg-wrap {
+  padding: var(--space-3);
+}
+
+.season-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.season-bar-group {
+  cursor: pointer;
+}
+
+.season-axis-text {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  fill: #86909A;
+}
+
+@media (max-width: 1120px) {
+  .season-kpi-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .season-charts-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .season-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
