@@ -254,14 +254,14 @@ export function App() {
 
       <div
         className={`etapa-layout ${
-          activeView === 'workouts'
+          activeView === 'workouts' || activeView === 'season'
             ? 'etapa-layout--full'
             : sidebarCollapsed
               ? 'is-sidebar-collapsed'
               : ''
         }`}
       >
-        {activeView !== 'workouts' && (
+        {activeView === 'ride' && (
           <RideSidebar
             rides={rides}
             selectedRideId={selectedRide?.id ?? null}
@@ -281,7 +281,7 @@ export function App() {
           {activeView === 'workouts' ? (
             <WorkoutBuilderView settings={settings} />
           ) : activeView === 'season' ? (
-            <SeasonView rides={rides} settings={settings} />
+            <SeasonView rides={rides} settings={settings} onOpenRide={handleSelectRide} />
           ) : isInitializing ? (
             <div className="etapa-empty-stage panel">
               <p>Cargando salidas...</p>
