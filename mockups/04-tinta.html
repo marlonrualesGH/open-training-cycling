@@ -1,0 +1,707 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etapa Papel y tinta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* 04 Papel y tinta: a printed report. Everything is ink in four weights; one highlighter marks "where you are". */
+:root {
+  color-scheme: light dark;
+  --paper: oklch(0.985 0 0);
+  --ink: oklch(0.18 0 0);
+  --ink-2: oklch(0.42 0 0);
+  --ink-3: oklch(0.6 0 0);
+  --hair: oklch(0.88 0 0);
+  --mark: oklch(0.93 0.15 102);
+  --mark-ink: oklch(0.18 0 0);
+  --c-power: var(--ink); --c-hr: var(--ink); --c-speed: var(--ink); --c-cad: var(--ink); --c-alt: oklch(0.86 0 0);
+  --z1: oklch(0.9 0 0); --z2: oklch(0.8 0 0); --z3: oklch(0.68 0 0); --z4: oklch(0.54 0 0); --z5: oklch(0.4 0 0); --z6: oklch(0.28 0 0); --z7: oklch(0.16 0 0);
+  --h1: oklch(0.9 0 0); --h2: oklch(0.76 0 0); --h3: oklch(0.6 0 0); --h4: oklch(0.42 0 0); --h5: oklch(0.2 0 0);
+  --g1: oklch(0.92 0 0); --g2: oklch(0.8 0 0); --g3: oklch(0.6 0 0); --g4: oklch(0.4 0 0); --g5: oklch(0.2 0 0);
+  --sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: oklch(0.19 0 0);
+    --ink: oklch(0.93 0 0);
+    --ink-2: oklch(0.72 0 0);
+    --ink-3: oklch(0.55 0 0);
+    --hair: oklch(0.3 0 0);
+    --mark: oklch(0.88 0.16 102);
+    --c-alt: oklch(0.34 0 0);
+    --z1: oklch(0.3 0 0); --z2: oklch(0.4 0 0); --z3: oklch(0.52 0 0); --z4: oklch(0.64 0 0); --z5: oklch(0.76 0 0); --z6: oklch(0.86 0 0); --z7: oklch(0.96 0 0);
+    --h1: oklch(0.3 0 0); --h2: oklch(0.44 0 0); --h3: oklch(0.6 0 0); --h4: oklch(0.76 0 0); --h5: oklch(0.92 0 0);
+    --g1: oklch(0.3 0 0); --g2: oklch(0.42 0 0); --g3: oklch(0.58 0 0); --g4: oklch(0.76 0 0); --g5: oklch(0.92 0 0);
+  }
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--paper); color: var(--ink); font: 400 14px/1.5 var(--sans); }
+td, dd, .m, [data-s], [data-read] { font-variant-numeric: tabular-nums; }
+.m, td.num, dd { font-family: var(--mono); }
+a { color: inherit; }
+mark { background: var(--mark); color: var(--mark-ink); padding: 0 3px; }
+.doc { max-width: 1160px; margin: 0 auto; padding: 0 40px; }
+
+/* header: plain text line */
+.top { display: flex; align-items: baseline; gap: 32px; padding: 28px 0 0; }
+.wm { font-weight: 600; font-size: 15px; }
+.top nav { display: flex; gap: 22px; }
+.top nav a { text-decoration: none; color: var(--ink-3); }
+.top nav a[aria-current] { color: var(--ink); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.top .r { margin-left: auto; color: var(--ink-3); }
+.top .r a { color: var(--ink); }
+
+/* report sections: margin label + body */
+.sec { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 40px; padding: 28px 0 36px; position: relative; }
+.sec::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--ink); transform-origin: left; }
+.sec.light::before { background: var(--hair); }
+.lbl { color: var(--ink-2); }
+.lbl b { display: block; color: var(--ink); font-weight: 500; }
+.lbl .n { font-family: var(--mono); color: var(--ink-3); margin-right: 8px; }
+
+h1 { font-size: 34px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; }
+.lede { color: var(--ink-2); margin-top: 8px; max-width: 60ch; font-size: 15px; }
+.sum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 32px; margin-top: 28px; }
+.sum dt { color: var(--ink-3); }
+.sum dd { font-size: 30px; font-weight: 400; letter-spacing: -0.03em; line-height: 1.15; }
+.sum dd small { font-family: var(--sans); font-size: 13px; color: var(--ink-3); letter-spacing: 0; margin-left: 4px; }
+.sum .k { color: var(--ink-3); font-size: 12px; }
+
+.two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; }
+.map { height: 380px; }
+.map-contour { fill: none; stroke: var(--hair); }
+.map-contour.major { stroke: var(--ink-3); stroke-width: 0.5; }
+.map-road { fill: none; stroke: var(--hair); stroke-width: 1; stroke-dasharray: 4 3; }
+.map-water { fill: none; stroke: var(--ink-3); stroke-width: 0.75; }
+.map-casing { fill: none; stroke: var(--paper); stroke-width: 6; }
+.map-route { fill: none; stroke: var(--ink); stroke-width: 1.6; stroke-linejoin: round; }
+.map-start { fill: var(--ink); }
+.map-dot { fill: var(--mark); stroke: var(--ink); stroke-width: 1.5; r: 7; }
+.map-label { font: 12px var(--sans); fill: var(--ink-2); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; }
+.map-scale line { stroke: var(--ink); } .map-scale text { font: 11px var(--mono); fill: var(--ink-2); }
+
+.pos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 24px; align-content: start; }
+.pos dt { color: var(--ink-3); }
+.pos dd { font-size: 22px; letter-spacing: -0.02em; }
+.pos dd small { font-family: var(--sans); font-size: 12px; color: var(--ink-3); margin-left: 3px; letter-spacing: 0; }
+.pos .note { grid-column: 1 / -1; color: var(--ink-3); border-top: 1px solid var(--hair); padding-top: 12px; }
+
+/* telemetry: monochrome lanes, separation does the encoding */
+.tl-svg { display: block; overflow: visible; touch-action: pan-y; }
+.tl-grid { stroke: none; }
+.tl-base { stroke: var(--hair); }
+.tl-ref { stroke: var(--ink-3); stroke-dasharray: 1 2; }
+.tl-reflabel, .tl-tick { font: 11px var(--mono); fill: var(--ink-3); }
+.tl-label { font: 500 12px var(--sans); fill: var(--ink); }
+.tl-line { fill: none; stroke-width: 1; stroke-linejoin: round; }
+.tl-area { opacity: 1; }
+.tl-alt .tl-line { stroke: var(--ink-2) !important; }
+.tl-cross { stroke: var(--ink); stroke-width: 1; }
+.tl-dot { fill: var(--mark) !important; stroke: var(--ink); stroke-width: 1; }
+
+/* climbs: table-like */
+.climb { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 8px 32px; padding: 14px 0; border-bottom: 1px solid var(--hair); }
+.climb:first-child { padding-top: 0; }
+.climb-head { display: grid; grid-template-columns: 1fr auto; row-gap: 2px; }
+.climb-name { font-weight: 500; grid-column: 1; }
+.climb-cat { grid-column: 2; grid-row: 1; font-family: var(--mono); color: var(--ink-3); }
+.climb-at { font-family: var(--mono); color: var(--ink-3); }
+.climb-profile svg { display: block; }
+.climb:hover .climb-name { background: var(--mark); color: var(--mark-ink); }
+.pf-line { fill: none; stroke: var(--ink); stroke-width: 1; }
+.climb-metrics { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px 16px; }
+.climb-metrics dt { color: var(--ink-3); font-size: 12px; }
+.climb-metrics dd { font-size: 13px; }
+
+/* zones */
+.zrow { display: grid; grid-template-columns: 26px minmax(0, 1.3fr) 66px minmax(30px, 1fr) 76px 50px; gap: 8px; align-items: center; height: 26px; }
+.zid { font-family: var(--mono); }
+.zname { color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.zrange, .ztime, .zpct { font-family: var(--mono); text-align: right; white-space: nowrap; }
+.zrange, .ztime { color: var(--ink-3); }
+.zbar { height: 9px; border-left: 1px solid var(--ink); }
+.zfill { display: block; height: 100%; width: var(--w); }
+.zh { font-weight: 500; margin-bottom: 8px; display: flex; justify-content: space-between; }
+.zh span { color: var(--ink-3); font-weight: 400; }
+
+.tbl { width: 100%; border-collapse: collapse; }
+.tbl th { font-weight: 500; text-align: left; padding: 0 0 6px; border-bottom: 1px solid var(--ink); }
+.tbl td { padding: 6px 0; border-bottom: 1px solid var(--hair); }
+.tbl .num { text-align: right; }
+.tbl th + th, .tbl td + td { padding-left: 12px; }
+.terrain { display: flex; height: 9px; gap: 2px; margin-bottom: 10px; }
+.terr-l { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+.terr-l span { display: block; color: var(--ink-3); }
+.foot { color: var(--ink-3); padding: 20px 0 48px; border-top: 1px solid var(--hair); }
+
+/* entrance: each section's rule is drawn across like a pen stroke, then its content settles */
+.sec::before { transform: scaleX(0); }
+.sec > * { opacity: 0; }
+.is-in .sec::before { transform: scaleX(1); transition: transform .7s cubic-bezier(.6,0,.2,1) calc(var(--i) * 110ms); }
+.is-in .sec > * { opacity: 1; transition: opacity .6s ease calc(250ms + var(--i) * 110ms); }
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.is-in .draw { stroke-dashoffset: 0; transition: stroke-dashoffset 1.8s cubic-bezier(.5,0,.3,1) .5s; }
+@media (prefers-reduced-motion: reduce) {
+  .sec::before, .is-in .sec::before { transform: none; transition: none; }
+  .sec > *, .is-in .sec > * { opacity: 1; transition: none; }
+  .draw, .is-in .draw { stroke-dashoffset: 0; transition: none; }
+}
+
+@media (max-width: 980px) {
+  .sec { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .two { grid-template-columns: minmax(0, 1fr); }
+  .sum { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .climb-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 600px) {
+  .doc { padding: 0 16px; }
+  .top { flex-wrap: wrap; gap: 8px 18px; }
+  .top .r { display: none; }
+  h1 { font-size: 28px; }
+  .sum dd { font-size: 24px; }
+  .map { height: 280px; }
+  .climb { grid-template-columns: minmax(0, 1fr); }
+  .zrow { grid-template-columns: 26px minmax(0, 1fr) 70px 50px; }
+  .zrange, .zbar { display: none; }
+  .pos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tbl-splits th:nth-child(5), .tbl-splits td:nth-child(5) { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="doc">
+  <header class="top">
+    <span class="wm">Etapa</span>
+    <nav aria-label="Vistas principales"><a href="#" aria-current="page">Salida</a><a href="#">Entrenamientos</a><a href="#">Temporada</a></nav>
+    <span class="r">FTP 260 W, 68 kg. <a href="#">Importar archivo</a></span>
+  </header>
+
+  <div style="height:28px"></div>
+
+  <section class="sec" data-r="0">
+    <div class="lbl"><span class="m">29.11.2026</span><br><span data-s="start"></span> h</div>
+    <div>
+      <h1 data-s="name"></h1>
+      <p class="lede">Bucle de 62 km por Patios, La Calera y La Cuchilla. Cuatro subidas encadenadas, casi todo el tiempo de subida cerca del umbral.</p>
+      <dl class="sum">
+        <div><dt>Distancia</dt><dd><span data-s="km"></span><small>km</small></dd><span class="k"><span data-s="avgSpd"></span> km/h</span></div>
+        <div><dt>Tiempo</dt><dd data-s="time"></dd><span class="k">en movimiento</span></div>
+        <div><dt>Desnivel</dt><dd><span data-s="gain"></span><small>m</small></dd><span class="k">máx. <span data-s="maxEle"></span> m</span></div>
+        <div><dt>Carga</dt><dd><span data-s="tss"></span><small>TSS</small></dd><span class="k"><span data-s="kj"></span> kJ</span></div>
+        <div><dt>Potencia normalizada</dt><dd><span data-s="np"></span><small>W</small></dd><span class="k"><span data-s="wkg"></span> W/kg</span></div>
+        <div><dt>Factor de intensidad</dt><dd data-s="if"></dd><span class="k">sobre FTP 260 W</span></div>
+        <div><dt>Potencia media</dt><dd><span data-s="avgP"></span><small>W</small></dd><span class="k">VI <span data-s="vi"></span></span></div>
+        <div><dt>Pulso medio</dt><dd><span data-s="avgHr"></span><small>ppm</small></dd><span class="k">máx. <span data-s="maxHr"></span></span></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec light" data-r="1">
+    <div class="lbl"><b><span class="n">01</span>Recorrido</b>Mueve el cursor sobre la telemetría y el punto marcado avanza en el mapa.</div>
+    <div class="two">
+      <div class="map" id="map"></div>
+      <dl class="pos">
+        <div><dt>Kilómetro</dt><dd><mark data-read="km"></mark></dd></div>
+        <div><dt>Tiempo</dt><dd data-read="time"></dd></div>
+        <div><dt>Altitud</dt><dd><span data-read="alt"></span><small>m</small></dd></div>
+        <div><dt>Potencia</dt><dd><span data-read="power"></span><small>W</small></dd></div>
+        <div><dt>Pulso</dt><dd><span data-read="hr"></span><small>ppm</small></dd></div>
+        <div><dt>Pendiente</dt><dd><span data-read="grade"></span><small>%</small></dd></div>
+        <div><dt>Velocidad</dt><dd><span data-read="speed"></span><small>km/h</small></dd></div>
+        <div><dt>Cadencia</dt><dd><span data-read="cad"></span><small>rpm</small></dd></div>
+        <p class="note">Sin color de serie: cada señal vive en su propio carril, así que la posición basta para distinguirlas.</p>
+      </dl>
+    </div>
+  </section>
+
+  <section class="sec light" data-r="2">
+    <div class="lbl"><b><span class="n">02</span>Telemetría</b>Distancia en el eje horizontal.</div>
+    <div id="tl"></div>
+  </section>
+
+  <section class="sec light" data-r="3">
+    <div class="lbl"><b><span class="n">03</span>Subidas</b>Detectadas en el perfil. Tono de gris según pendiente: más oscuro, más duro.</div>
+    <div id="climbs"></div>
+  </section>
+
+  <section class="sec light" data-r="4">
+    <div class="lbl"><b><span class="n">04</span>Zonas</b>Tiempo acumulado en cada zona.</div>
+    <div class="two">
+      <div><p class="zh">Potencia <span>Coggan, FTP 260 W</span></p><div id="pz"></div></div>
+      <div><p class="zh">Pulso <span>FC máx. 192 ppm</span></p><div id="hz"></div></div>
+    </div>
+  </section>
+
+  <section class="sec light" data-r="5">
+    <div class="lbl"><b><span class="n">05</span>Parciales</b>Cada 10 km, y mejores esfuerzos.</div>
+    <div class="two">
+      <div id="splits"></div>
+      <div>
+        <div class="terrain" id="terrain"></div>
+        <div class="terr-l" id="terrL"></div>
+        <div id="peaks"></div>
+      </div>
+    </div>
+  </section>
+  <p class="foot">Alto_de_Patios_2026-11-29.fit. Garmin Edge 840, Favero Assioma. VAM subiendo <span data-s="vam"></span> m/h, desacople <span data-s="dec"></span> %.</p>
+</div>
+
+<script>
+/* Etapa mockup engine: deterministic ride data + SVG renderers (shared by all mockups) */
+(function (root) {
+  'use strict';
+  var FTP = 260, HRMAX = 192, MASS = 68, N = 625, STEP = 0.1; // km per sample
+  var TARGET = { gain: 1712, sec: 8652, avgP: 211, np: 238, hr: 152 };
+
+  // ---------- seeded noise ----------
+  var seed = 20261129;
+  function rnd() { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }
+  function smooth(arr, r) {
+    var out = new Array(arr.length);
+    for (var i = 0; i < arr.length; i++) {
+      var s = 0, c = 0;
+      for (var j = Math.max(0, i - r); j <= Math.min(arr.length - 1, i + r); j++) { s += arr[j]; c++; }
+      out[i] = s / c;
+    }
+    return out;
+  }
+  var noise = smooth(Array.from({ length: N }, function () { return rnd() * 2 - 1; }), 4);
+  var noise2 = smooth(Array.from({ length: N }, function () { return rnd() * 2 - 1; }), 1);
+  var wn = Array.from({ length: N }, function () { return rnd() * 2 - 1; });
+  var slow = smooth(Array.from({ length: N }, function () { return rnd() * 2 - 1; }), 12);
+
+  // ---------- terrain (km ranges with base grade %) ----------
+  var SEG = [
+    [0, 2.4, 1.6], [2.4, 9.2, 6.2], [9.2, 17, -6.4], [17, 20, 0.2], [20, 23.2, 4.1],
+    [23.2, 27.5, -1.8], [27.5, 36.1, 5.5], [36.1, 41, -7], [41, 47, 0.3], [47, 53.2, 5.3], [53.2, 62.5, -6.2]
+  ];
+  function baseGrade(d) { for (var k = 0; k < SEG.length; k++) if (d >= SEG[k][0] && d < SEG[k][1]) return SEG[k][2]; return 0; }
+  var g0 = [], i;
+  for (i = 0; i < N; i++) g0.push(baseGrade(i * STEP) + noise[i] * 2.2 + Math.sin(i / 6) * 0.9);
+  g0 = smooth(g0, 3);
+  var elev = [2612], gain = 0;
+  for (i = 1; i < N; i++) elev.push(elev[i - 1] + g0[i] * STEP * 10);
+  for (i = 1; i < N; i++) if (elev[i] > elev[i - 1]) gain += elev[i] - elev[i - 1];
+  var k0 = TARGET.gain / gain;
+  elev = elev.map(function (e) { return 2612 + (e - 2612) * k0; });
+  var grade = elev.map(function (e, j) { return j ? (e - elev[j - 1]) / (STEP * 10) : g0[0]; });
+  grade = smooth(grade, 1);
+
+  // ---------- speed / time ----------
+  var speed = grade.map(function (g, j) {
+    var v = g >= 0 ? 31 - 2.5 * g : Math.min(64, 30 + 3.4 * -g);
+    var d = j * STEP; if (d < 1.4 || d > 61.2) v *= 0.62; // urban start/finish
+    return Math.max(8.5, v + noise2[j] * 2.4);
+  });
+  var dt0 = speed.map(function (v) { return STEP / v * 3600; });
+  var tsum = dt0.reduce(function (a, b) { return a + b; }, 0);
+  var ks = tsum / TARGET.sec;
+  speed = speed.map(function (v) { return v * ks; });
+  var dt = speed.map(function (v) { return STEP / v * 3600; });
+  var t = [0]; for (i = 1; i < N; i++) t.push(t[i - 1] + dt[i]);
+
+  // ---------- power ----------
+  var p0 = grade.map(function (g, j) {
+    var p;
+    if (g > 2) p = 250 + 7 * (g - 5);
+    else if (g < -2.5) p = Math.max(0, 40 + 10 * (g + 2.5));
+    else p = 188;
+    if ((j > 200 && j < 214) || (j > 352 && j < 358) || (j > 520 && j < 526)) p += 120; // surges near summits/attacks
+    if (j % 89 === 40 && g < 3) p += 420; // short sprints
+    return Math.max(0, p + wn[j] * 38 + noise2[j] * 45 + slow[j] * 90 + (g > 2 ? Math.sin(j / 3.3) * 18 : 0));
+  });
+  function wmean(a) { var s = 0; for (var j = 0; j < N; j++) s += a[j] * dt[j]; return s / TARGET.sec; }
+  function npOf(a) { var s = 0; for (var j = 0; j < N; j++) s += Math.pow(a[j], 4) * dt[j]; return Math.pow(s / TARGET.sec, 0.25); }
+  // affine-fit (mean, spread) so avg & NP hit targets
+  var m0 = wmean(p0), lo = 0.2, hi = 4, kp = 1, power;
+  for (var it = 0; it < 40; it++) {
+    kp = (lo + hi) / 2;
+    power = p0.map(function (p) { return Math.max(0, TARGET.avgP + (p - m0) * kp); });
+    var mm = wmean(power); power = power.map(function (p) { return p * TARGET.avgP / mm; });
+    if (npOf(power) > TARGET.np) hi = kp; else lo = kp;
+  }
+
+  // ---------- heart rate (lagged) & cadence ----------
+  var hr = [], hh = 108;
+  for (i = 0; i < N; i++) {
+    var target = 98 + 0.27 * power[i] + (t[i] / TARGET.sec) * 9;
+    var a = 1 - Math.exp(-dt[i] / 45); hh += (target - hh) * a; hr.push(hh);
+  }
+  var hm = wmean(hr); hr = hr.map(function (x) { return Math.min(184, x + (TARGET.hr - hm)); });
+  var cad = grade.map(function (g, j) {
+    if (g < -4.5) return Math.max(0, 28 + noise2[j] * 40 + wn[j] * 18);
+    return (g > 2 ? 78 : 88) + noise2[j] * 5 + wn[j] * 3 + slow[j] * 8;
+  });
+
+  // ---------- route geometry (stylised loop, unit coords) ----------
+  var route = [], x = 0, y = 0;
+  for (i = 0; i < N; i++) {
+    var th = (i / N) * Math.PI * 2;
+    var r = 1 + 0.18 * Math.sin(3 * th + 0.6) + 0.07 * Math.sin(7 * th) + noise[i] * 0.012 + slow[i] * 0.06;
+    route.push([Math.cos(th - 2.2) * r * 1.25 + Math.sin(th * 2) * 0.22, Math.sin(th - 2.2) * r * 0.92]);
+  }
+
+  // ---------- derived stats ----------
+  function sum(a, f, b) { var s = 0, w = 0; for (var j = f; j < b; j++) { s += a[j] * dt[j]; w += dt[j]; } return s / w; }
+  function npRange(f, b) { var s = 0, w = 0; for (var j = f; j < b; j++) { s += Math.pow(power[j], 4) * dt[j]; w += dt[j]; } return Math.pow(s / w, 0.25); }
+  function gainRange(f, b) { var g = 0; for (var j = f + 1; j < b; j++) if (elev[j] > elev[j - 1]) g += elev[j] - elev[j - 1]; return g; }
+  var np = npOf(power), IF = np / FTP;
+  var stats = {
+    name: 'Alto de Patios', date: 'Domingo 29 de noviembre de 2026', start: '06:42',
+    km: (N - 1) * STEP, sec: t[N - 1], gain: gainRange(0, N), np: np, IF: IF,
+    tss: t[N - 1] * np * IF / (FTP * 36), avgP: wmean(power), avgHr: wmean(hr), maxHr: Math.max.apply(null, hr),
+    avgSpd: (N - 1) * STEP / (t[N - 1] / 3600), maxSpd: Math.max.apply(null, speed), avgCad: sum(cad.map(function (c) { return c; }), 0, N),
+    kj: wmean(power) * t[N - 1] / 1000, maxEle: Math.max.apply(null, elev), minEle: Math.min.apply(null, elev),
+    vi: np / wmean(power), ftp: FTP, wkg: np / MASS, decoupling: 4.1, maxGrade: Math.max.apply(null, grade)
+  };
+  stats.kcal = stats.kj * 0.96;
+
+  // climbs
+  var CL = [
+    { name: 'Alto de Patios', cat: 'Cat 2', a: 24, b: 92 },
+    { name: 'Alto de La Cuchilla', cat: 'Cat 2', a: 275, b: 361 },
+    { name: 'Subida a Guasca', cat: 'Cat 4', a: 200, b: 232 },
+    { name: 'Patios por La Calera', cat: 'Cat 3', a: 470, b: 532 }
+  ].map(function (c) {
+    var g = gainRange(c.a, c.b), km = (c.b - c.a) * STEP, s = t[c.b] - t[c.a];
+    return {
+      name: c.name, cat: c.cat, a: c.a, b: c.b, startKm: c.a * STEP, km: km, gain: g, avgGrade: (elev[c.b] - elev[c.a]) / (km * 10),
+      maxGrade: Math.max.apply(null, grade.slice(c.a, c.b)), sec: s, vam: g / (s / 3600), p: sum(power, c.a, c.b), hr: sum(hr, c.a, c.b), top: elev[c.b]
+    };
+  }).sort(function (p, q) { return p.a - q.a; });
+
+  // splits every 10 km
+  var splits = [];
+  for (var s0 = 0; s0 < N - 1; s0 += 100) {
+    var s1 = Math.min(N - 1, s0 + 100);
+    var up = 0, dn = 0; for (var j2 = s0 + 1; j2 <= s1; j2++) { var de = elev[j2] - elev[j2 - 1]; if (de > 0) up += de; else dn -= de; }
+    splits.push({ n: splits.length + 1, from: s0 * STEP, km: (s1 - s0) * STEP, sec: t[s1] - t[s0], spd: (s1 - s0) * STEP / ((t[s1] - t[s0]) / 3600), p: sum(power, s0, s1), np: npRange(s0, s1), hr: sum(hr, s0, s1), up: up, dn: dn });
+  }
+
+  // zones (time-weighted)
+  var PZ = [['Z1', 'Recuperación', 0, 0.55], ['Z2', 'Resistencia', 0.55, 0.75], ['Z3', 'Tempo', 0.75, 0.9], ['Z4', 'Umbral', 0.9, 1.05], ['Z5', 'VO2 máx.', 1.05, 1.2], ['Z6', 'Anaeróbico', 1.2, 1.5], ['Z7', 'Neuromuscular', 1.5, 9]];
+  var HZ = [['Z1', 'Recuperación', 0, 0.6], ['Z2', 'Aeróbico base', 0.6, 0.7], ['Z3', 'Tempo', 0.7, 0.8], ['Z4', 'Umbral', 0.8, 0.9], ['Z5', 'VO2 máx.', 0.9, 9]];
+  function zones(defs, series, ref) {
+    var out = defs.map(function (z) { return { id: z[0], name: z[1], lo: Math.round(z[2] * ref), hi: z[3] > 5 ? null : Math.round(z[3] * ref), sec: 0 }; });
+    var sm = smooth(series, 1);
+    for (var j = 0; j < N; j++) { var v = sm[j] / ref; for (var q = 0; q < defs.length; q++) if (v >= defs[q][2] && v < defs[q][3]) { out[q].sec += dt[j]; break; } }
+    out.forEach(function (z) { z.pct = z.sec / t[N - 1] * 100; });
+    return out;
+  }
+  var pz = zones(PZ, power, FTP), hz = zones(HZ, hr, HRMAX);
+  // terrain breakdown
+  var terr = { climb: { label: 'Subida', sec: 0, km: 0, p: 0 }, flat: { label: 'Llano', sec: 0, km: 0, p: 0 }, descent: { label: 'Bajada', sec: 0, km: 0, p: 0 } };
+  for (i = 0; i < N; i++) { var key = grade[i] > 2 ? 'climb' : grade[i] < -2 ? 'descent' : 'flat'; terr[key].sec += dt[i]; terr[key].km += STEP; terr[key].p += power[i] * dt[i]; }
+  Object.keys(terr).forEach(function (k) { var o = terr[k]; o.p = o.p / o.sec; o.pct = o.sec / t[N - 1] * 100; o.spd = o.km / (o.sec / 3600); });
+  var climbSec = terr.climb.sec, climbGain = 0; for (i = 1; i < N; i++) if (grade[i] > 2 && elev[i] > elev[i - 1]) climbGain += elev[i] - elev[i - 1];
+  stats.vam = climbGain / (climbSec / 3600);
+  var peaks = [['5 s', 812], ['30 s', 534], ['1 min', 421], ['5 min', 318], ['20 min', 271], ['60 min', 246]];
+
+  // ---------- formatting ----------
+  var nf0 = new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0, useGrouping: 'always' });
+  function f(n, d) { return d ? n.toLocaleString('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d }) : nf0.format(Math.round(n)); }
+  function dur(s, short) {
+    s = Math.round(s); var H = Math.floor(s / 3600), M = Math.floor(s % 3600 / 60), S = s % 60;
+    function p2(v) { return (v < 10 ? '0' : '') + v; }
+    if (short) return H ? H + ' h ' + p2(M) + ' min' : M + ' min';
+    return H ? H + ':' + p2(M) + ':' + p2(S) : M + ':' + p2(S);
+  }
+
+  // ---------- helpers ----------
+  var NS = 'http://www.w3.org/2000/svg';
+  function el(tag, attrs, parent) {
+    var e = document.createElementNS(NS, tag);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e); return e;
+  }
+  function pathFrom(xs, ys) { var d = ''; for (var j = 0; j < xs.length; j++) d += (j ? 'L' : 'M') + xs[j].toFixed(1) + ' ' + ys[j].toFixed(1); return d; }
+  var SERIES = {
+    power: { label: 'Potencia', unit: 'W', data: smooth(power, 2), min: 0, max: 520, fmt: function (v) { return f(v); } },
+    hr: { label: 'Frecuencia cardíaca', short: 'FC', unit: 'ppm', data: hr, min: 95, max: 190, fmt: function (v) { return f(v); } },
+    alt: { label: 'Altitud', unit: 'm', data: elev, min: null, max: null, fmt: function (v) { return f(v); } },
+    speed: { label: 'Velocidad', unit: 'km/h', data: speed, min: 0, max: 75, fmt: function (v) { return f(v, 1); } },
+    cad: { label: 'Cadencia', unit: 'rpm', data: cad, min: 0, max: 120, fmt: function (v) { return f(v); } },
+    grade: { label: 'Pendiente', unit: '%', data: grade, fmt: function (v) { return f(v, 1); } }
+  };
+  var cursor = 92; // default: summit of Patios
+  var listeners = [];
+  function setCursor(idx, from) {
+    cursor = Math.max(0, Math.min(N - 1, idx));
+    document.querySelectorAll('[data-read]').forEach(function (n) {
+      var k = n.getAttribute('data-read');
+      if (k === 'km') n.textContent = f(cursor * STEP, 1);
+      else if (k === 'time') n.textContent = dur(t[cursor]);
+      else if (SERIES[k]) n.textContent = SERIES[k].fmt(SERIES[k].data[cursor]);
+    });
+    listeners.forEach(function (fn) { if (fn !== from) fn(cursor); });
+  }
+  function onCursor(fn) { listeners.push(fn); }
+
+  // ---------- telemetry ----------
+  // opts: lanes [{key, h}], gap, padL, padR, axis(bool), area(key->bool), labels(bool)
+  function telemetry(host, opts) {
+    function draw() {
+      host.innerHTML = '';
+      var W = Math.max(280, host.clientWidth), padL = opts.padL || 0, padR = opts.padR || 0, gap = opts.gap == null ? 14 : opts.gap;
+      var axisH = opts.axis === false ? 0 : 22, y = 0, iw = W - padL - padR;
+      var total = opts.lanes.reduce(function (s, l) { return s + l.h + gap; }, 0) - gap + axisH;
+      var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + total, width: W, height: total, class: 'tl-svg', role: 'img', 'aria-label': 'Telemetría de la salida' }, host);
+      var xs = []; for (var j = 0; j < N; j++) xs.push(padL + j / (N - 1) * iw);
+      var dots = [];
+      opts.lanes.forEach(function (lane) {
+        var S = SERIES[lane.key], data = S.data;
+        var mn = S.min == null ? Math.min.apply(null, data) - 40 : S.min, mx = S.max == null ? Math.max.apply(null, data) + 40 : S.max;
+        var top = y + (opts.labels === false ? 0 : 0), h = lane.h;
+        var ys = data.map(function (v) { return top + h - (Math.max(mn, Math.min(mx, v)) - mn) / (mx - mn) * h; });
+        var g = el('g', { class: 'tl-lane tl-' + lane.key }, svg);
+        if (opts.grid !== false) {
+          el('line', { x1: padL, x2: W - padR, y1: top + h + 0.5, y2: top + h + 0.5, class: 'tl-base' }, g);
+          el('line', { x1: padL, x2: W - padR, y1: top + 0.5, y2: top + 0.5, class: 'tl-grid' }, g);
+        }
+        if (lane.ref) { var ry = top + h - (lane.ref - mn) / (mx - mn) * h; el('line', { x1: padL, x2: W - padR, y1: ry, y2: ry, class: 'tl-ref' }, g); if (lane.refLabel) { var rt = el('text', { x: W - padR - 2, y: ry - 4, 'text-anchor': 'end', class: 'tl-reflabel' }, g); rt.textContent = lane.refLabel; } }
+        var d = pathFrom(xs, ys);
+        if (lane.area) el('path', { d: d + 'L' + (W - padR) + ' ' + (top + h) + 'L' + padL + ' ' + (top + h) + 'Z', class: 'tl-area', fill: 'var(--c-' + lane.key + ')' }, g);
+        el('path', { d: d, class: 'tl-line draw', stroke: 'var(--c-' + lane.key + ')', pathLength: 1 }, g);
+        if (opts.labels !== false) {
+          var tx = el('text', { x: padL + 2, y: top + 12, class: 'tl-label' }, g); tx.textContent = (S.short || S.label) + ' (' + S.unit + ')';
+          if (opts.labels === 'nodot') tx.textContent = S.label + ' (' + S.unit + ')';
+        }
+        dots.push({ c: el('circle', { r: 3.2, class: 'tl-dot', fill: 'var(--c-' + lane.key + ')' }, g), ys: ys });
+        y += h + gap;
+      });
+      y -= gap;
+      if (axisH) {
+        for (var km = 0; km <= 60; km += 10) {
+          var x = padL + km / ((N - 1) * STEP) * iw;
+          var tt = el('text', { x: x, y: y + 16, 'text-anchor': km === 0 ? 'start' : 'middle', class: 'tl-tick' }, svg); tt.textContent = km + (km === 60 ? ' km' : '');
+        }
+      }
+      var cross = el('line', { y1: 0, y2: y, class: 'tl-cross' }, svg);
+      var hit = el('rect', { x: padL, y: 0, width: iw, height: y, fill: 'transparent', class: 'tl-hit' }, svg);
+      function upd(idx) {
+        var x = xs[idx]; cross.setAttribute('x1', x); cross.setAttribute('x2', x);
+        dots.forEach(function (d) { d.c.setAttribute('cx', x); d.c.setAttribute('cy', d.ys[idx]); });
+      }
+      function move(ev) { var r = svg.getBoundingClientRect(); var px = (ev.clientX - r.left) / r.width * W; setCursor(Math.round((px - padL) / iw * (N - 1)), upd); upd(cursor); }
+      hit.addEventListener('pointermove', move); hit.addEventListener('pointerdown', move);
+      upd(cursor); host._upd = upd;
+    }
+    draw(); onCursor(function (i) { host._upd && host._upd(i); });
+    var w0 = host.clientWidth; new ResizeObserver(function () { if (Math.abs(host.clientWidth - w0) > 2) { w0 = host.clientWidth; draw(); } }).observe(host);
+  }
+
+  // ---------- elevation profile (optionally range + grade colouring) ----------
+  function profile(host, opts) {
+    opts = opts || {};
+    function draw() {
+      host.innerHTML = '';
+      var a = opts.a || 0, b = opts.b || N - 1, W = Math.max(120, host.clientWidth), H = opts.h || 120, pad = opts.pad || 0;
+      var sl = elev.slice(a, b + 1), mn = Math.min.apply(null, sl), mx = Math.max.apply(null, sl), span = Math.max(mx - mn, 60);
+      mn -= span * (opts.floor || 0.15);
+      var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, class: 'pf-svg', role: 'img', 'aria-label': 'Perfil de elevación' }, host);
+      var xs = sl.map(function (_, j) { return j / (sl.length - 1) * W; }), ys = sl.map(function (v) { return pad + (1 - (v - mn) / (mx - mn)) * (H - pad); });
+      if (opts.bands) {
+        for (var j = 0; j < sl.length - 1; j++) {
+          var gr = grade[a + j + 1], band = gr < 3 ? 1 : gr < 6 ? 2 : gr < 9 ? 3 : gr < 12 ? 4 : 5;
+          el('path', { d: 'M' + xs[j] + ' ' + H + 'L' + xs[j] + ' ' + ys[j] + 'L' + (xs[j + 1] + 0.6) + ' ' + ys[j + 1] + 'L' + (xs[j + 1] + 0.6) + ' ' + H + 'Z', fill: 'var(--g' + band + ')' }, svg);
+        }
+      } else {
+        el('path', { d: pathFrom(xs, ys) + 'L' + W + ' ' + H + 'L0 ' + H + 'Z', class: 'pf-area' }, svg);
+      }
+      el('path', { d: pathFrom(xs, ys), class: 'pf-line draw', pathLength: 1 }, svg);
+      if (opts.climbs) CL.forEach(function (c) {
+        var x1 = (c.a - a) / (b - a) * W, x2 = (c.b - a) / (b - a) * W;
+        el('line', { x1: x1, x2: x2, y1: H - 1, y2: H - 1, class: 'pf-climb' }, svg);
+      });
+      if (opts.cursor) {
+        var cl = el('line', { y1: 0, y2: H, class: 'pf-cross' }, svg), cd = el('circle', { r: 3.5, class: 'pf-dot' }, svg);
+        var upd = function (i) { if (i < a || i > b) return; var k = i - a; cl.setAttribute('x1', xs[k]); cl.setAttribute('x2', xs[k]); cd.setAttribute('cx', xs[k]); cd.setAttribute('cy', ys[k]); };
+        upd(cursor); host._upd = upd;
+        svg.addEventListener('pointermove', function (ev) { var r = svg.getBoundingClientRect(); setCursor(a + Math.round((ev.clientX - r.left) / r.width * (b - a)), upd); upd(cursor); });
+      }
+    }
+    draw(); if (opts.cursor) onCursor(function (i) { host._upd && host._upd(i); });
+    var w0 = host.clientWidth; new ResizeObserver(function () { if (Math.abs(host.clientWidth - w0) > 2) { w0 = host.clientWidth; draw(); } }).observe(host);
+  }
+
+  // ---------- map (stylised SVG) ----------
+  function map(host, opts) {
+    opts = opts || {}; host.style.overflow = 'hidden'; host.style.position = 'relative';
+    function draw() {
+      host.innerHTML = '';
+      var W = Math.max(200, host.clientWidth), H = Math.max(160, host.clientHeight || opts.h || 320), m = opts.margin || 28;
+      var xsR = route.map(function (p) { return p[0]; }), ysR = route.map(function (p) { return p[1]; });
+      var x0 = Math.min.apply(null, xsR), x1 = Math.max.apply(null, xsR), y0 = Math.min.apply(null, ysR), y1 = Math.max.apply(null, ysR);
+      var sc = Math.min((W - 2 * m) / (x1 - x0), (H - 2 * m) / (y1 - y0)), ox = (W - (x1 - x0) * sc) / 2, oy = (H - (y1 - y0) * sc) / 2;
+      var P = route.map(function (p) { return [ox + (p[0] - x0) * sc, oy + (p[1] - y0) * sc]; });
+      var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, class: 'map-svg', style: 'overflow:hidden;display:block', role: 'img', 'aria-label': 'Mapa de la ruta' }, host);
+      // terrain contours: concentric wobbly rings around the two summits
+      var peaks = [[P[92], 7], [P[361], 8], [P[532], 5]];
+      peaks.forEach(function (pk, q) {
+        for (var r = 1; r <= pk[1]; r++) {
+          var d = '', R = r * 14 + 6;
+          for (var s = 0; s <= 48; s++) { var an = s / 48 * Math.PI * 2, rr = R * (1 + 0.16 * Math.sin(an * 3 + q + r * 0.4) + 0.08 * Math.sin(an * 5 + r)); d += (s ? 'L' : 'M') + (pk[0][0] + Math.cos(an) * rr * 1.3).toFixed(1) + ' ' + (pk[0][1] + Math.sin(an) * rr).toFixed(1); }
+          el('path', { d: d + 'Z', class: 'map-contour' + (r % 4 === 0 ? ' major' : '') }, svg);
+        }
+      });
+      // secondary roads
+      [[[0, H * 0.72], [W * 0.3, H * 0.62], [W * 0.55, H * 0.66], [W, H * 0.5]], [[W * 0.18, 0], [W * 0.26, H * 0.4], [W * 0.2, H]], [[W * 0.7, 0], [W * 0.66, H * 0.45], [W * 0.82, H]]].forEach(function (rd) {
+        el('path', { d: 'M' + rd.map(function (p) { return p[0].toFixed(0) + ' ' + p[1].toFixed(0); }).join('L'), class: 'map-road' }, svg);
+      });
+      // water body (embalse)
+      el('path', { d: 'M' + (W * 0.8) + ' ' + (H * 0.8) + 'c30 -10 70 4 72 24c2 22 -40 30 -64 18c-18 -9 -26 -34 -8 -42z', class: 'map-water' }, svg);
+      var d = 'M' + P.map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L');
+      el('path', { d: d, class: 'map-casing' }, svg);
+      el('path', { d: d, class: 'map-route draw', pathLength: 1 }, svg);
+      if (opts.climbs) CL.forEach(function (c) {
+        el('path', { d: 'M' + P.slice(c.a, c.b + 1).map(function (p) { return p[0].toFixed(1) + ' ' + p[1].toFixed(1); }).join('L'), class: 'map-climb' }, svg);
+      });
+      el('circle', { cx: P[0][0], cy: P[0][1], r: 5, class: 'map-start' }, svg);
+      (opts.places || [['Bogotá', 0, 14, 18], ['Alto de Patios', 92, 10, -8], ['La Calera', 170, 10, 14], ['Guasca', 232, -12, 4], ['Alto de La Cuchilla', 361, 12, 4]]).forEach(function (pl) {
+        var p = P[pl[1]]; var tx = el('text', { x: p[0] + pl[2], y: p[1] + pl[3], class: 'map-label', 'text-anchor': pl[2] < 0 ? 'end' : 'start' }, svg); tx.textContent = pl[0];
+      });
+      var dot = el('circle', { r: 6, class: 'map-dot' }, svg);
+      var upd = function (i) { dot.setAttribute('cx', P[i][0]); dot.setAttribute('cy', P[i][1]); };
+      upd(cursor); host._upd = upd;
+      // scale bar
+      if (opts.scale !== false) {
+        var kmPx = sc * (x1 - x0) / 16; // ~16 km across
+        var sb = el('g', { class: 'map-scale' }, svg);
+        el('line', { x1: 14, x2: 14 + kmPx * 5, y1: H - 14, y2: H - 14 }, sb);
+        var st = el('text', { x: 14, y: H - 20 }, sb); st.textContent = '5 km';
+      }
+    }
+    draw(); onCursor(function (i) { host._upd && host._upd(i); });
+    var w0 = host.clientWidth; new ResizeObserver(function () { if (Math.abs(host.clientWidth - w0) > 2) { w0 = host.clientWidth; draw(); } }).observe(host);
+  }
+
+  // ---------- sparkline-like mini series for an arbitrary key/range ----------
+  function spark(host, key, a, b, h) {
+    var W = Math.max(60, host.clientWidth), H = h || 28, d = SERIES[key].data.slice(a, b + 1);
+    var mn = Math.min.apply(null, d), mx = Math.max.apply(null, d);
+    var svg = el('svg', { viewBox: '0 0 ' + W + ' ' + H, width: W, height: H, class: 'spark' }, host);
+    el('path', { d: pathFrom(d.map(function (_, j) { return j / (d.length - 1) * W; }), d.map(function (v) { return 2 + (1 - (v - mn) / (mx - mn || 1)) * (H - 4); })), class: 'spark-line', stroke: 'var(--c-' + key + ')' }, svg);
+  }
+
+
+  // ---------- DOM fillers (markup shared; each mockup styles it) ----------
+  function fillStats() {
+    var s = stats, M = {
+      np: f(s.np), if: f(s.IF, 2), tss: f(s.tss), km: f(s.km, 1), gain: f(s.gain), time: dur(s.sec), timeShort: dur(s.sec, true), avgP: f(s.avgP),
+      avgHr: f(s.avgHr), maxHr: f(s.maxHr), avgSpd: f(s.avgSpd, 1), maxSpd: f(s.maxSpd, 1), avgCad: f(s.avgCad), kj: f(s.kj), kcal: f(s.kcal),
+      maxEle: f(s.maxEle), minEle: f(s.minEle), vi: f(s.vi, 2), wkg: f(s.wkg, 2), vam: f(s.vam), dec: f(s.decoupling, 1), ftp: f(s.ftp),
+      maxGrade: f(s.maxGrade, 1), date: s.date, name: s.name, start: s.start
+    };
+    document.querySelectorAll('[data-s]').forEach(function (n) { n.textContent = M[n.getAttribute('data-s')]; });
+  }
+  function h(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+  function table(host, cols, rows, cls) {
+    var tb = h('table', 'tbl ' + (cls || '')), th = h('thead'), tr = h('tr');
+    cols.forEach(function (c) { tr.appendChild(h('th', c.num ? 'num' : '', c.label)); }); th.appendChild(tr); tb.appendChild(th);
+    var body = h('tbody');
+    rows.forEach(function (r) { var row = h('tr'); cols.forEach(function (c) { var td = h('td', c.num ? 'num' : ''); var v = c.v(r, td); if (v != null) td.append(v); row.appendChild(td); }); body.appendChild(row); });
+    tb.appendChild(body); host.appendChild(tb); return tb;
+  }
+  function splitsTable(host) {
+    return table(host, [
+      { label: 'Km', v: function (r) { return f(r.from) + '–' + f(r.from + r.km, r.km % 1 ? 1 : 0); } },
+      { label: 'Tiempo', num: 1, v: function (r) { return dur(r.sec); } },
+      { label: 'km/h', num: 1, v: function (r) { return f(r.spd, 1); } },
+      { label: 'W', num: 1, v: function (r) { return f(r.p); } },
+      { label: 'NP', num: 1, v: function (r) { return f(r.np); } },
+      { label: 'FC', num: 1, v: function (r) { return f(r.hr); } },
+      { label: 'Desn.+', num: 1, v: function (r) { return f(r.up) + ' m'; } }
+    ], splits, 'tbl-splits');
+  }
+  function zonesList(host, type, opts) {
+    opts = opts || {}; var Z = type === 'hr' ? hz : pz, max = Math.max.apply(null, Z.map(function (z) { return z.pct; })), unit = type === 'hr' ? 'ppm' : 'W';
+    var list = h('div', 'zones zones-' + type);
+    Z.forEach(function (z, q) {
+      var row = h('div', 'zrow');
+      row.appendChild(h('span', 'zid', z.id));
+      row.appendChild(h('span', 'zname', z.name));
+      row.appendChild(h('span', 'zrange', z.hi == null ? '> ' + f(z.lo) : f(z.lo) + '–' + f(z.hi)));
+      var bar = h('span', 'zbar'), fill = h('span', 'zfill');
+      fill.style.setProperty('--w', (z.pct / (opts.relative === false ? 100 : max) * 100).toFixed(1) + '%');
+      fill.style.background = 'var(--' + (type === 'hr' ? 'h' : 'z') + (q + 1) + ')';
+      bar.appendChild(fill); row.appendChild(bar);
+      row.appendChild(h('span', 'ztime', dur(z.sec, true)));
+      row.appendChild(h('span', 'zpct', f(z.pct, 1) + ' %'));
+      list.appendChild(row);
+    });
+    host.appendChild(list); return list;
+  }
+  function zoneStack(host, type) {
+    var Z = type === 'hr' ? hz : pz, bar = h('div', 'zstack');
+    Z.forEach(function (z, q) { var s = h('span'); s.style.flexGrow = z.pct; s.style.background = 'var(--' + (type === 'hr' ? 'h' : 'z') + (q + 1) + ')'; s.title = z.id + ' ' + f(z.pct, 1) + ' %'; bar.appendChild(s); });
+    host.appendChild(bar); return bar;
+  }
+  function climbsList(host, opts) {
+    opts = opts || {};
+    CL.forEach(function (c, q) {
+      var row = h('div', 'climb');
+      var head = h('div', 'climb-head');
+      head.appendChild(h('span', 'climb-cat', c.cat));
+      head.appendChild(h('span', 'climb-name', c.name));
+      head.appendChild(h('span', 'climb-at', 'km ' + f(c.startKm, 1)));
+      row.appendChild(head);
+      var pf = h('div', 'climb-profile'); row.appendChild(pf);
+      var m = h('dl', 'climb-metrics');
+      [['Distancia', f(c.km, 1) + ' km'], ['Desnivel', f(c.gain) + ' m'], ['Pend. media', f(c.avgGrade, 1) + ' %'], ['Pend. máx.', f(c.maxGrade, 1) + ' %'], ['Tiempo', dur(c.sec)], ['VAM', f(c.vam) + ' m/h'], ['Potencia', f(c.p) + ' W'], ['FC', f(c.hr) + ' ppm']]
+        .slice(0, opts.metrics || 8).forEach(function (kv) { var d = h('div'); d.appendChild(h('dt', '', kv[0])); d.appendChild(h('dd', '', kv[1])); m.appendChild(d); });
+      row.appendChild(m);
+      row.addEventListener('pointerenter', function () { setCursor(c.b); });
+      host.appendChild(row);
+      requestAnimationFrame(function () { profile(pf, { a: c.a, b: c.b, h: opts.h || 44, bands: opts.bands !== false, floor: 0.25 }); });
+    });
+  }
+  function peaksList(host) {
+    return table(host, [{ label: 'Duración', v: function (r) { return r[0]; } }, { label: 'W', num: 1, v: function (r) { return f(r[1]); } }, { label: 'W/kg', num: 1, v: function (r) { return f(r[1] / MASS, 2); } }, { label: '% FTP', num: 1, v: function (r) { return f(r[1] / FTP * 100); } }], peaks, 'tbl-peaks');
+  }
+
+  // ---------- reveal orchestration ----------
+  function reveal() {
+    var items = document.querySelectorAll('[data-r]');
+    items.forEach(function (n, k) { n.style.setProperty('--i', n.getAttribute('data-r') || k); });
+    requestAnimationFrame(function () { requestAnimationFrame(function () { document.documentElement.classList.add('is-in'); }); });
+  }
+
+  root.ETAPA = {
+    N: N, STEP: STEP, stats: stats, climbs: CL, splits: splits, pz: pz, hz: hz, terr: terr, peaks: peaks, SERIES: SERIES,
+    elev: elev, grade: grade, power: power, hr: hr, speed: speed, cad: cad, t: t,
+    f: f, dur: dur, fillStats: fillStats, table: table, splitsTable: splitsTable, zones: zonesList, zoneStack: zoneStack, climbsList: climbsList, peaksList: peaksList, telemetry: telemetry, profile: profile, map: map, spark: spark, setCursor: setCursor, onCursor: onCursor, reveal: reveal,
+    get cursor() { return cursor; }
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function () {
+  var E = ETAPA;
+  E.fillStats();
+  E.map(document.getElementById('map'), {});
+  E.telemetry(document.getElementById('tl'), { lanes: [
+    { key: 'alt', h: 70, area: true }, { key: 'power', h: 110, ref: 260, refLabel: 'FTP' }, { key: 'hr', h: 64 }, { key: 'speed', h: 48 }, { key: 'cad', h: 40 }
+  ], gap: 16, labels: 'nodot' });
+  E.climbsList(document.getElementById('climbs'), { h: 40 });
+  E.zones(document.getElementById('pz'), 'power');
+  E.zones(document.getElementById('hz'), 'hr');
+  E.splitsTable(document.getElementById('splits'));
+  E.peaksList(document.getElementById('peaks'));
+  var T = E.terr, tr = document.getElementById('terrain'), tl = document.getElementById('terrL');
+  [['climb', 'var(--ink)'], ['flat', 'var(--ink-3)'], ['descent', 'var(--hair)']].forEach(function (k) {
+    var s = document.createElement('span'); s.style.flexGrow = T[k[0]].pct; s.style.background = k[1]; tr.appendChild(s);
+    var d = document.createElement('div'); d.innerHTML = '<span>' + T[k[0]].label + '</span><b class="m">' + E.f(T[k[0]].pct) + ' %</b>'; tl.appendChild(d);
+  });
+  document.querySelectorAll('.sec').forEach(function (s, i) { s.style.setProperty('--i', i); });
+  E.setCursor(92);
+  E.reveal();
+})();
+</script>
+</body>
+</html>

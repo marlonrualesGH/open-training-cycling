@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etapa, cinco direcciones</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: light dark; --bg: oklch(0.99 0 0); --ink: oklch(0.21 0 0); --ink-2: oklch(0.48 0 0); --rule: oklch(0.9 0 0); }
+@media (prefers-color-scheme: dark) { :root { --bg: oklch(0.17 0 0); --ink: oklch(0.95 0 0); --ink-2: oklch(0.7 0 0); --rule: oklch(0.28 0 0); } }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--ink); font: 400 15px/1.5 'Inter', system-ui, sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 48px 24px 64px; }
+h1 { font-size: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.lede { color: var(--ink-2); margin: 8px 0 32px; max-width: 64ch; }
+ol { list-style: none; padding: 0; }
+li { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 28px; padding: 22px 0; border-top: 1px solid var(--rule); align-items: start; }
+li a { color: inherit; text-decoration: none; }
+.thumb { display: block; aspect-ratio: 16 / 10; overflow: hidden; border: 1px solid var(--rule); border-radius: 4px; }
+.thumb img { width: 100%; display: block; }
+h2 { font-size: 18px; font-weight: 600; }
+h2 span { color: var(--ink-2); font-weight: 400; margin-right: 8px; font-variant-numeric: tabular-nums; }
+p.d { color: var(--ink-2); margin-top: 4px; max-width: 60ch; }
+.links { margin-top: 10px; display: flex; gap: 16px; flex-wrap: wrap; font-size: 14px; }
+.links a { text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 640px) { li { grid-template-columns: minmax(0, 1fr); gap: 14px; } main { padding: 32px 16px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Etapa, rediseño de la vista Salida</h1>
+  <p class="lede">Cinco direcciones visuales con los mismos datos (Alto de Patios, 62,4 km, 1.712 m, NP 238 W). Cada una funciona en claro y oscuro, es interactiva (el cursor sincroniza telemetría y mapa) y se adapta a móvil.</p>
+  <ol>
+    <li><a class="thumb" href="01-instrumento.html"><img src="shots/01-instrumento-1440-light.png" alt="Vista previa Instrumento"></a>
+      <div><h2><span>01</span><a href="01-instrumento.html">Instrumento</a></h2><p class="d">Retícula suiza en tinta sobre blanco con Inter y un único rojo de señal; la estructura sale de reglas finas y tipografía, sin tarjetas.</p>
+      <div class="links"><a href="shots/01-instrumento-1440-dark.png">Oscuro</a><a href="shots/01-instrumento-390-light.png">Móvil</a></div></div></li>
+    <li><a class="thumb" href="02-cockpit.html"><img src="shots/02-cockpit-1440-dark.png" alt="Vista previa Cockpit"></a>
+      <div><h2><span>02</span><a href="02-cockpit.html">Cockpit</a></h2><p class="d">Superficie técnica al estilo Linear: barra lateral, paneles unidos por costuras de 1 px y Geist Mono solo para las lecturas en vivo.</p>
+      <div class="links"><a href="shots/02-cockpit-1440-light.png">Claro</a><a href="shots/02-cockpit-390-dark.png">Móvil</a></div></div></li>
+    <li><a class="thumb" href="03-editorial.html"><img src="shots/03-editorial-1440-light.png" alt="Vista previa Editorial"></a>
+      <div><h2><span>03</span><a href="03-editorial.html">Editorial</a></h2><p class="d">La salida contada como un reportaje: Source Serif como protagonista, el perfil anotado como portada y verde de carreras como único acento.</p>
+      <div class="links"><a href="shots/03-editorial-1440-dark.png">Oscuro</a><a href="shots/03-editorial-390-light.png">Móvil</a></div></div></li>
+    <li><a class="thumb" href="04-tinta.html"><img src="shots/04-tinta-1440-light.png" alt="Vista previa Papel y tinta"></a>
+      <div><h2><span>04</span><a href="04-tinta.html">Papel y tinta</a></h2><p class="d">Informe impreso en IBM Plex, todo en grises; un resaltador amarillo marca solo el punto donde estás.</p>
+      <div class="links"><a href="shots/04-tinta-1440-dark.png">Oscuro</a><a href="shots/04-tinta-390-light.png">Móvil</a></div></div></li>
+    <li><a class="thumb" href="05-densidad.html"><img src="shots/05-densidad-1440-light.png" alt="Vista previa Densidad"></a>
+      <div><h2><span>05</span><a href="05-densidad.html">Densidad</a></h2><p class="d">La cantidad de información de intervals.icu con un acabado más sereno: lista de salidas, 16 métricas, curva de potencia y franja de zonas.</p>
+      <div class="links"><a href="shots/05-densidad-1440-dark.png">Oscuro</a><a href="shots/05-densidad-390-light.png">Móvil</a></div></div></li>
+  </ol>
+</main>
+</body>
+</html>
